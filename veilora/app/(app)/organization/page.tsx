@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtDate, fmtDateTime, shortAddr, cn } from "@/lib/format";
 import { Badge, Card, Drawer, Field, KV, Modal, PageHead, Switch } from "@/components/ui";
+import { Permitted } from "@/components/RouteGuard";
 import { ALL_ROLES } from "@/lib/types";
 import { ROLE_PERMISSIONS } from "@/lib/data";
 import { IconOrganization, IconPlus, IconShield, IconAlert, IconRefresh, IconLock, IconUsers } from "@/components/Icons";
@@ -26,7 +27,7 @@ export default function OrganizationPage() {
         title="Organization"
         sub="Workspaces, membership, granular roles, security controls and tenant isolation."
         badge={<Badge variant="verified">{state.org.status}</Badge>}
-        actions={<button className="btn primary sm" onClick={() => setInviteOpen(true)}><IconPlus size={14} /> Invite member</button>}
+        actions={<Permitted perm="act:org.invite"><button className="btn primary sm" onClick={() => setInviteOpen(true)}><IconPlus size={14} /> Invite member</button></Permitted>}
       />
 
       <div className="grid grid-aside">
@@ -155,13 +156,17 @@ export default function OrganizationPage() {
 
           <Card title="Emergency controls" subtitle="Pausable by design — blocked operations state the reason">
             {state.emergencyPaused ? (
-              <button className="btn verified" style={{ width: "100%" }} onClick={actions.toggleEmergencyPause}>
-                <IconShield size={14} /> Lift emergency pause
-              </button>
+              <Permitted perm="act:security.pause">
+                <button className="btn verified" style={{ width: "100%" }} onClick={actions.toggleEmergencyPause}>
+                  <IconShield size={14} /> Lift emergency pause
+                </button>
+              </Permitted>
             ) : (
-              <button className="btn danger" style={{ width: "100%" }} onClick={() => setConfirmPause(true)}>
-                <IconAlert size={14} /> Engage emergency pause
-              </button>
+              <Permitted perm="act:security.pause">
+                <button className="btn danger" style={{ width: "100%" }} onClick={() => setConfirmPause(true)}>
+                  <IconAlert size={14} /> Engage emergency pause
+                </button>
+              </Permitted>
             )}
             <div style={{ fontSize: 11.5, color: "var(--text-faint)", marginTop: 8 }}>
               Pausing blocks every financial workflow (payroll, treasury, grants, agents, procurement) until review completes.

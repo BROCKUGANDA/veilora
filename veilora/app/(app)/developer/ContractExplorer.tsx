@@ -92,7 +92,7 @@ export function ContractExplorer() {
         <div className="row mt-3" style={{ gap: 8 }}>
           <SimBadge />
           <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-            Payload choreography (client encrypt → contract call → gateway decrypt) is exercised through lib/fhevm.ts with AES-256-GCM stand-ins — every artifact SIM_-prefixed.
+            Payload flow (client encrypt → contract call → gateway decrypt) is exercised through lib/fhevm.ts with AES-256-GCM stand-ins — every artifact SIM_-prefixed.
           </span>
         </div>
       </Card>

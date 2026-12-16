@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtUsd, fmtDateTime, cn } from "@/lib/format";
 import { Badge, Card, Drawer, EncCell, Empty, Field, KV, Modal, PageHead, PrivacyBadge, Progress, SimBadge, StateChip, Tabs } from "@/components/ui";
+import { Permitted } from "@/components/RouteGuard";
 import { Donut, Sparkline, Gauge } from "@/components/charts";
 import { IconPlus, IconLock, IconEyeOff, IconBoundary } from "@/components/Icons";
 import { simRef } from "@/lib/simcrypto";
@@ -71,8 +72,8 @@ export default function TreasuryPage() {
         actions={
           <>
             <button className="btn ghost sm" onClick={() => setNewDisclosure(true)}><IconEyeOff size={14} /> Disclosure</button>
-            <button className="btn ghost sm" onClick={() => setNewBudget(true)}><IconPlus size={14} /> Budget</button>
-            <button className="btn primary sm" onClick={() => setNewOp(true)}><IconPlus size={14} /> New operation</button>
+            <Permitted perm="act:treasury.budget"><button className="btn ghost sm" onClick={() => setNewBudget(true)}><IconPlus size={14} /> Budget</button></Permitted>
+            <Permitted perm="act:treasury.operate"><button className="btn primary sm" onClick={() => setNewOp(true)}><IconPlus size={14} /> New operation</button></Permitted>
           </>
         }
       />
@@ -227,7 +228,7 @@ export default function TreasuryPage() {
         )}
 
         {tab === "operations" && (
-          <Card title="Financial operations" subtitle="Explicit state machines — never settled on submission alone" actions={<button className="btn primary sm" onClick={() => setNewOp(true)}><IconPlus size={14} /> New operation</button>}>
+          <Card title="Financial operations" subtitle="Every step is explicit — settlement is never assumed on submission alone" actions={<Permitted perm="act:treasury.operate"><button className="btn primary sm" onClick={() => setNewOp(true)}><IconPlus size={14} /> New operation</button></Permitted>}>
             {state.operations.length === 0 ? <Empty title="No operations yet" body="Submit a treasury operation to walk the encrypt → policy → approve → settle sequence." /> : (
               <div style={{ overflowX: "auto" }}>
                 <table className="tbl cardify">

@@ -16,7 +16,7 @@ const ENDPOINTS = [
   ["POST", "/v1/treasury/disclosures", "Create a scoped, expiring disclosure grant"],
   ["DELETE", "/v1/treasury/disclosures/:id", "Revoke prospectively (already-disclosed data is not recalled)"],
   ["POST", "/v1/grants/:program/applications/:id/allocation", "Record encrypted allocation + milestones"],
-  ["POST", "/v1/agents/:id/operations", "Submit an agent-prepared operation to the mandate bound"],
+  ["POST", "/v1/agents/:id/operations", "Submit an agent-prepared operation against its mandate limits"],
   ["GET", "/v1/evidence/events", "Paginated audit evidence with classification filters"],
   ["POST", "/v1/webhooks", "Register a signed webhook endpoint"],
 ];

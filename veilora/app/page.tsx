@@ -13,9 +13,10 @@ export default function Landing() {
           <a href="#systems">Product systems</a>
           <a href="#engine">Confidential execution</a>
           <a href="#privacy">Privacy model</a>
-          <a href="#pricing">Pricing</a>
+          <Link href="/pricing">Pricing</Link>
           <div style={{ flex: 1 }} />
-          <Link href="/command" className="btn primary sm" style={{ textDecoration: "none" }}>Launch platform →</Link>
+          <Link href="/signin" className="btn ghost sm" style={{ textDecoration: "none" }}>Sign in</Link>
+          <Link href="/signup?next=%2Fcommand" className="btn primary sm" style={{ textDecoration: "none" }}>Start free trial →</Link>
         </nav>
       </header>
 

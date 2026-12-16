@@ -43,9 +43,9 @@ const CUSTOMERS = [
 ];
 
 const PRICING = [
-  { name: "STARTER", price: "$49", per: "per month, illustrative", d: "Small teams, basic workflows and limited confidential operations.", cta: "Start pilot" },
-  { name: "GROWTH", price: "$249", per: "per month, illustrative", d: "Multi-user organizations, payroll, treasury and advanced encrypted policies.", cta: "Start pilot", featured: true },
-  { name: "ENTERPRISE", price: "Custom", per: "annual licensing", d: "Private deployments, custom integrations, SLAs and dedicated support.", cta: "Talk to us" },
+  { name: "STARTER", price: "$199", per: "per month · $1,908/yr", d: "Small teams, first confidential workflows — Payroll + Treasury, 5 seats.", cta: "Choose Starter", href: "/pricing" },
+  { name: "GROWTH", price: "$549", per: "per month · $5,270/yr", d: "Every module, unlimited encrypted operations, approval workflows and evidence packs.", cta: "Choose Growth", href: "/pricing", featured: true },
+  { name: "SCALE", price: "$1,490", per: "per month · custom fhEVM deployment", d: "Dedicated fhEVM deployment on BNB Smart Chain, auditor seats, SLA-backed support.", cta: "Choose Scale", href: "/pricing" },
 ];
 
 export function LandingClient() {
@@ -71,10 +71,10 @@ export function LandingClient() {
           information that makes their operations vulnerable.
         </p>
         <div className="row" style={{ justifyContent: "center", gap: 12, marginTop: 28 }}>
-          <Link href="/command" className="btn primary lg" style={{ textDecoration: "none" }}>
-            Enter the platform <IconArrowRight size={15} />
+          <Link href="/signup?next=%2Fcommand" className="btn primary lg" style={{ textDecoration: "none" }}>
+            Start the 7-day free trial <IconArrowRight size={15} />
           </Link>
-          <button className="btn ghost lg" onClick={() => { setWalkOpen(true); setWalkSent(false); }}>Book a walkthrough</button>
+          <Link href="/signin" className="btn ghost lg" style={{ textDecoration: "none" }}>Sign in</Link>
           <a href="#engine" className="btn ghost lg" style={{ textDecoration: "none" }}>How confidential execution works</a>
         </div>
         <div className="hero-knot" style={{ maxWidth: 640, margin: "10px auto 0" }}>
@@ -203,14 +203,14 @@ export function LandingClient() {
       {/* PRICING */}
       <section className="lsection" id="pricing">
         <h2>Commercial architecture</h2>
-        <p className="lsub">Proposed pricing hypotheses for market validation — not established market rates.</p>
+        <p className="lsub">Start free for 7 days — no card required. Pay by card (Stripe) or on-chain (BNB Smart Chain).</p>
         <div className="lgrid mt-4">
           {PRICING.map((p) => (
             <div key={p.name} className={`card hoverable price-card ${p.featured ? "accent-top" : ""}`} style={p.featured ? { borderColor: "var(--border-accent)", boxShadow: "var(--shadow-1), var(--glow-amethyst)" } : {}}>
               <Badge variant={p.featured ? "fhe" : "public"}>{p.name}</Badge>
               <div className="price">{p.price} <small>{p.per}</small></div>
               <p style={{ color: "var(--text-muted)", fontSize: 12.5, minHeight: 48 }}>{p.d}</p>
-              <Link href="/command" className={`btn ${p.featured ? "primary" : "ghost"} sm`} style={{ textDecoration: "none" }}>{p.cta}</Link>
+              <Link href={p.href} className={`btn ${p.featured ? "primary" : "ghost"} sm`} style={{ textDecoration: "none" }}>{p.cta}</Link>
             </div>
           ))}
         </div>
@@ -231,9 +231,10 @@ export function LandingClient() {
           confidential financial infrastructure, not another anonymous wallet.
         </p>
         <div className="row" style={{ justifyContent: "center", marginTop: 24 }}>
-          <Link href="/command" className="btn primary lg" style={{ textDecoration: "none" }}>
+          <Link href="/signup?next=%2Fcommand" className="btn primary lg" style={{ textDecoration: "none" }}>
             Launch the platform <IconArrowRight size={15} />
           </Link>
+          <button className="btn ghost lg" onClick={() => { setWalkOpen(true); setWalkSent(false); }}>Book a walkthrough</button>
         </div>
         <div className="row" style={{ justifyContent: "center", gap: 18, marginTop: 18, fontSize: 12, color: "var(--text-faint)" }}>
           <span className="row" style={{ gap: 6 }}><IconEyeOff size={13} /> Concealment</span>
@@ -261,6 +262,7 @@ export function LandingClient() {
               Reference <span className="mono" style={{ color: "var(--iris)" }}>wlk_{Math.abs(wName.length * 7919 + wOrg.length * 31).toString(16)}</span> recorded locally. In production this reaches the VEILORA team by encrypted relay.
             </div>
             <Link href="/command" className="btn primary" style={{ textDecoration: "none" }}>Explore the platform now <IconArrowRight size={14} /></Link>
+            <Link href="/pricing" className="btn ghost" style={{ textDecoration: "none" }}>See plans & pricing</Link>
           </div>
         ) : (
           <div className="stack-3">

@@ -68,7 +68,7 @@ export const POLICIES: PolicyRule[] = [
   { id: "p2", name: "Per-contributor cap", description: "No individual encrypted compensation may exceed the configured cap reference.", expression: "FHE.le(entry, cap)", version: "comp-v3.2", active: true, module: "payroll" },
   { id: "p3", name: "Treasury transfer threshold", description: "Transfers above the threshold reference require 2-of-2 officer approval.", expression: "FHE.ge(amount, threshold) → approvalRequired", version: "tr-v1.7", active: true, module: "treasury" },
   { id: "p4", name: "Grant milestone gating", description: "Disbursement only when encrypted milestone completion predicate is satisfied.", expression: "FHE.ge(milestoneProgress, 1) → allowDisburse", version: "grant-v1.4", active: true, module: "grants" },
-  { id: "p5", name: "Agent mandate bound", description: "Agent-initiated operations are compared against the encrypted mandate envelope.", expression: "FHE.le(amount, mandate.limit) ∧ caps.enabled", version: "agent-v1.1", active: true, module: "agents" },
+  { id: "p5", name: "Agent mandate limits", description: "Agent-initiated operations are compared against the encrypted mandate envelope.", expression: "FHE.le(amount, mandate.limit) ∧ caps.enabled", version: "agent-v1.1", active: true, module: "agents" },
   { id: "p6", name: "Legacy flat approval (retired)", description: "Superseded by comp-v3.2. Kept for evidence lineage; never selected for new operations.", expression: "sum ≤ budget (plaintext)", version: "comp-v2.0", active: false, module: "payroll" },
 ];
 

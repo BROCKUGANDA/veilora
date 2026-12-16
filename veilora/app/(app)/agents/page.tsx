@@ -182,7 +182,7 @@ export default function AgentControlRoom() {
       </Modal>
 
       {/* Prepare operation */}
-      <Modal open={prepFor != null} onClose={() => setPrepFor(null)} title={`Prepare operation — ${agent?.name ?? ""}`} subtitle="The encrypted mandate bound evaluates before anything executes">
+      <Modal open={prepFor != null} onClose={() => setPrepFor(null)} title={`Prepare operation — ${agent?.name ?? ""}`} subtitle="Encrypted mandate limits are checked before anything executes">
         <div className="stack-3">
           <Field label="Operation">
             <select className="select" value={op.action} onChange={(e) => setOp({ ...op, action: e.target.value })}>
@@ -199,7 +199,7 @@ export default function AgentControlRoom() {
           <div className="row" style={{ gap: 8 }}>
             <IconShield size={14} style={{ color: "var(--warning)", flex: "none" }} />
             <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-              Try an amount above the per-transaction limit to watch the mandate bound reject and log the attempt.
+              Try an amount above the per-transaction limit to watch the mandate limits reject it and log the attempt.
             </span>
           </div>
           <button className="btn primary" onClick={() => { if (agent) actions.agentPrepare(agent.id, op); setPrepFor(null); }}>
@@ -213,7 +213,7 @@ export default function AgentControlRoom() {
         {trace ? (
           <Stepper steps={[
             { label: "proposed", note: trace.exec.action + " — agent prepared the operation with justification.", state: "done" },
-            { label: "policy_check", note: "Encrypted mandate bound evaluated (FHE.le on remaining allowance).", state: trace.exec.state === "rejected" ? "failed" : "done" },
+            { label: "policy_check", note: "Encrypted mandate limits evaluated (FHE.le on remaining allowance).", state: trace.exec.state === "rejected" ? "failed" : "done" },
             ...(trace.exec.state === "awaiting_approval" ? [{ label: "awaiting_approval", note: "Escalated to 2-of-2 officers — pending human decision.", state: "active" as const }] : []),
             ...(trace.exec.state === "executed" ? [{ label: "executed", note: `Settled within mandate. ${trace.exec.txRef ?? ""}`, state: "done" as const }] : []),
             ...(trace.exec.state === "rejected" ? [{ label: "rejected", note: trace.exec.detail, state: "failed" as const }] : []),

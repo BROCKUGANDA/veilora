@@ -1,0 +1,412 @@
+   451→      window.setTimeout(() => {
+   452→        setState((p) => ({ ...p, batches: p.batches.map((b) => b.id === id ? { ...b, state: "SETTLED", history: [...b.history, { at: now(), state: "SETTLED" as OpState, note: "Settlement reconciled; evidence sealed" }] } : b) }));
+   453→        audit("payroll", "System", "payroll.settled", `Batch ${id} settled and reconciled; evidence sealed (simulated chain).`, "ENCRYPTED", tx);
+   454→        notify("Payroll settled", `${batch.period} batch settled. Aggregate evidence sealed; individual amounts remain confidential.`, "success");
+   455→        pushToast({ kind: "success", title: "Payroll settled", body: "Evidence sealed. Encrypted values were never exposed." });
+   456→        knotPulse(1.4);
+   457→        feedback("success");
+   458→      }, 3000);
+   459→    },
+   460→    guidedPayrollDemo: async (id) => {
+   461→      const a = actionsRef.current;
+   462→      if (!a) return;
+   463→      if (!guard()) return;
+   464→      pushToast({ kind: "info", title: "Guided demo started", body: "validate → encrypt → policy → approve → settle. Watch the state machine." });
+   465→      a.validateBatch(id);
+   466→      await wait(800);
+   467→      await a.encryptBatch(id);
+   468→      await wait(1000);
+   469→      let b = stateRef.current.batches.find((x) => x.id === id);
+   470→      if (!b || b.state !== "READY_FOR_APPROVAL") {
+   471→        pushToast({ kind: "critical", title: "Demo halted", body: "Encrypted policy check did not pass — operation stopped honestly." });
+   472→        return;
+   473→      }
+   474→      a.requestBatchApproval(id);
+   475→      await wait(800);
+   476→      const req = stateRef.current.approvals.find((x) => x.module === "payroll" && x.opId === id && x.status === "pending");
+   477→      if (req) {
+   478→        setState((p) => ({
+   479→          ...p,
+   480→          approvals: p.approvals.map((x) => (x.id === req.id ? {
+   481→            ...x, status: "approved",
+   482→            decisions: [
+   483→              { memberId: "m4", name: "Sofia Alvarez", role: "Approver" as const, decision: "approved" as const, at: now() },
+   484→              { memberId: "m5", name: "Jonas Weber", role: "Approver" as const, decision: "approved" as const, at: now() },
+   485→            ],
+   486→          } : x)),
+   487→        }));
+   488→        audit("approvals", "S. Alvarez + J. Weber (officers)", "approval.approved", `2-of-2 officer approvals collected for ${req.title}.`, "PUBLIC", req.id);
+   489→        applyApprovalOutcome(req, "approved");
+   490→        await wait(900);
+   491→      }
+   492→      b = stateRef.current.batches.find((x) => x.id === id);
+   493→      if (b?.state === "APPROVED") {
+   494→        a.executeBatch(id);
+   495→        pushToast({ kind: "success", title: "Demo: settlement in flight", body: "SUBMITTED → CONFIRMED → SETTLED (simulated). Evidence seals automatically." });
+   496→      }
+   497→    },
+   498→    attemptUnauthorizedDecrypt: (id) => {
+   499→      audit("security", "Tunde Adeyemi (Contributor)", "decryption.denied", `Attempted decryption of batch ${id} without disclosure grant — denied by access control; incident logged.`, "RESTRICTED", id);
+   500→      pushToast({ kind: "critical", title: "Decryption denied", body: "No disclosure grant for this role. Incident logged in the audit trail." });
+   501→      notify("Security incident", "Unauthorized decryption attempt blocked and logged.", "critical");
+   502→    },
+   503→
+   504→    /* ---- approvals ---- */
+   505→    decideApproval: (id, decision, reason) => {
+   506→      if (!guard()) return;
+   507→      const req = stateRef.current.approvals.find((a) => a.id === id);
+   508→      if (!req || req.status !== "pending") return;
+   509→      const decisionRecord = { memberId: currentUser.id, name: currentUser.name, role: currentUser.role, decision, at: now() };
+   510→      const decisions = [...req.decisions, decisionRecord];
+   511→      const reached = decisions.filter((d) => d.decision === "approved").length >= req.requiredCount;
+   512→      const rejected = decisions.some((d) => d.decision === "rejected");
+   513→      const status: ApprovalRequest["status"] = rejected ? "rejected" : reached ? "approved" : "pending";
+   514→      setState((p) => ({ ...p, approvals: p.approvals.map((a) => (a.id === id ? { ...a, decisions, status } : a)) }));
+   515→      audit("approvals", currentUser.name, `approval.${decision}`, `${req.title} — ${decision}${reason ? `: ${reason}` : ""}.`, "PUBLIC", id);
+   516→      notify(`Approval ${decision}`, req.title, decision === "approved" ? "success" : "critical");
+   517→      if (status !== "pending") applyApprovalOutcome(req, rejected ? "rejected" : "approved");
+   518→      pushToast({ kind: decision === "approved" ? "success" : "critical", title: `Decision recorded: ${decision}`, body: rejected ? "Linked operation cancelled." : reached ? "Threshold met — operation authorized." : "Awaiting remaining approvals." });
+   519→      knotPulse(decision === "approved" ? 1 : 0.5);
+   520→      feedback(decision === "approved" ? "success" : "critical");
+   521→    },
+   522→
+   523→    /* ---- treasury ---- */
+   524→    createBudget: (b) => {
+   525→      setState((p) => ({ ...p, budgets: [...p.budgets, { id: `b_${Math.random().toString(36).slice(2, 8)}`, name: b.name, period: b.period, amountUsd: b.amountUsd, spentUsd: 0, policyVersion: b.policyVersion, classification: "ENCRYPTED" }] }));
+   526→      audit("treasury", currentUser.name, "budget.created", `Encrypted budget "${b.name}" (${b.period}) created, pinned to ${b.policyVersion}.`, "ENCRYPTED");
+   527→      pushToast({ kind: "success", title: "Budget created", body: "Stored as encrypted policy-bound allocation." });
+   528→    },
+   529→    createTreasuryOperation: async (o) => {
+   530→      if (!guard()) return;
+   531→      const id = `op_${Math.random().toString(36).slice(2, 8)}`;
+   532→      const threshold = 5000;
+   533→      const op: FinancialOperation = {
+   534→        id, module: "treasury", title: o.title, encRef: "pending", amountUsd: o.amountUsd,
+   535→        state: "DRAFT", policyVersion: "tr-v1.7", idempotencyKey: idempotencyKey(), createdAt: now(), updatedAt: now(),
+   536→      };
+   537→      setState((p) => ({ ...p, operations: [op, ...p.operations] }));
+   538→      const ev = await encryptValue(`${o.recipient}:${o.amountUsd}`);
+   539→      setState((p) => ({ ...p, operations: p.operations.map((x) => (x.id === id ? { ...x, encRef: ev.encRef, state: "VALIDATING", updatedAt: now() } : x)) }));
+   540→      await new Promise((r) => setTimeout(r, 500));
+   541→      const needsApproval = o.amountUsd >= threshold;
+   542→      audit("treasury", currentUser.name, "policy_evaluation", `FHE.ge(amount, threshold) → ${needsApproval ? "approval required" : "auto-approved"}.`, "ENCRYPTED", id);
+   543→      if (needsApproval) {
+   544→        const aprId = `apr_${Math.random().toString(36).slice(2, 8)}`;
+   545→        setState((p) => ({
+   546→          ...p,
+   547→          operations: p.operations.map((x) => (x.id === id ? { ...x, state: "PENDING_APPROVAL", updatedAt: now() } : x)),
+   548→          approvals: [{
+   549→            id: aprId, module: "treasury", title: o.title, context: `Transfer of ${o.amountUsd.toLocaleString()} USD reference to ${o.recipient} exceeds policy threshold — 2-of-2 approval required.`,
+   550→            requestedBy: `${currentUser.name} (${currentUser.role})`, requiredCount: 2, decisions: [], status: "pending",
+   551→            expiresAt: new Date(Date.now() + 72 * 3600e3).toISOString(), opId: id, createdAt: now(),
+   552→          }, ...p.approvals],
+   553→        }));
+   554→        pushToast({ kind: "warning", title: "Approval required", body: "Encrypted threshold check requires 2-of-2 officer approval." });
+   555→      } else {
+   556→        const tx = simRef(id);
+   557→        settleOperation(id, tx);
+   558→        pushToast({ kind: "success", title: "Operation authorized", body: "Encrypted threshold satisfied — settling (simulated)." });
+   559→        knotPulse(1);
+   560→      }
+   561→    },
+   562→    grantDisclosure: (d) => {
+   563→      const id = `dg_${Math.random().toString(36).slice(2, 8)}`;
+   564→      setState((p) => ({
+   565→        ...p,
+   566→        disclosures: [{ id, scope: d.scope, grantedTo: d.grantedTo, grantedBy: `${currentUser.name} (${currentUser.role})`, createdAt: now(), expiresAt: new Date(Date.now() + d.days * 86400e3).toISOString(), status: "active", note: d.note }, ...p.disclosures],
+   567→      }));
+   568→      audit("security", currentUser.name, "disclosure.granted", `${d.scope} → ${d.grantedTo} for ${d.days} days. Disclosure itself is recorded.`, "RESTRICTED", id);
+   569→      pushToast({ kind: "success", title: "Disclosure granted", body: `Authorized until expiry. Revocation is prospective.` });
+   570→    },
+   571→    revokeDisclosure: (id) => {
+   572→      setState((p) => ({ ...p, disclosures: p.disclosures.map((d) => (d.id === id ? { ...d, status: "revoked" } : d)) }));
+   573→      audit("security", currentUser.name, "disclosure.revoked", `Disclosure grant ${id} revoked prospectively. Already-disclosed information cannot be cryptographically recalled.`, "RESTRICTED", id);
+   574→      pushToast({ kind: "warning", title: "Disclosure revoked", body: "Future access blocked. Previously disclosed data cannot be recalled — documented limitation." });
+   575→    },
+   576→    togglePolicy: (id) => {
+   577→      setState((p) => ({ ...p, policies: p.policies.map((pl) => (pl.id === id ? { ...pl, active: !pl.active } : pl)) }));
+   578→      const pl = stateRef.current.policies.find((x) => x.id === id);
+   579→      audit("policy", currentUser.name, "policy.updated", `${pl?.name} ${pl?.active ? "deactivated" : "activated"} (version ${pl?.version}).`, "PUBLIC", id);
+   580→    },
+   581→
+   582→    /* ---- grants ---- */
+   583→    reviewApplication: (programId, appId, score) => {
+   584→      setState((p) => ({
+   585→        ...p,
+   586→        programs: p.programs.map((g) => (g.id === programId ? { ...g, applications: g.applications.map((a) => (a.id === appId ? { ...a, status: "review", score } : a)) } : g)),
+   587→      }));
+   588→      audit("grants", currentUser.name, "application.reviewed", `Application ${appId} scored ${score}/10 in sealed review.`, "RESTRICTED", appId);
+   589→    },
+   590→    setApplicationStatus: (programId, appId, status) => {
+   591→      setState((p) => ({
+   592→        ...p,
+   593→        programs: p.programs.map((g) => (g.id === programId ? {
+   594→          ...g,
+   595→          applications: g.applications.map((a) => (a.id === appId
+   596→            ? { ...a, status, allocationEncRef: status === "approved" ? a.allocationEncRef ?? `enc_alloc_${Math.random().toString(16).slice(2, 6)}` : a.allocationEncRef, allocatedUsd: status === "approved" ? a.allocatedUsd ?? a.requestedUsd : a.allocatedUsd }
+   597→            : a)),
+   598→        } : g)),
+   599→      }));
+   600→      audit("grants", currentUser.name, `application.${status}`, `Application ${appId} ${status}; allocation recorded as encrypted reference.`, "ENCRYPTED", appId);
+   601→      pushToast({ kind: status === "approved" ? "success" : status === "rejected" ? "warning" : "info", title: `Application ${status}`, body: status === "approved" ? "Encrypted allocation created with milestones." : undefined });
+   602→    },
+   603→    disburseMilestone: (programId, appId, milestoneId) => {
+   604→      if (!guard()) return;
+   605→      const st = stateRef.current;
+   606→      const prog = st.programs.find((g) => g.id === programId);
+   607→      const app = prog?.applications.find((a) => a.id === appId);
+   608→      const ms = app?.milestones.find((m) => m.id === milestoneId);
+   609→      if (!prog || !app || !ms) return;
+   610→      if (ms.status !== "ready") {
+   611→        audit("grants", "Policy engine", "disbursement.blocked", `Milestone ${ms.name} is ${ms.status.toUpperCase()} — encrypted gating predicate not satisfied.`, "ENCRYPTED", milestoneId);
+   612→        pushToast({ kind: "critical", title: "Disbursement blocked", body: `Milestone is ${ms.status}. Encrypted gating predicate not satisfied.` });
+   613→        return;
+   614→      }
+   615→      const id = `op_${Math.random().toString(36).slice(2, 8)}`;
+   616→      const tx = simRef(milestoneId);
+   617→      setState((p) => ({
+   618→        ...p,
+   619→        programs: p.programs.map((g) => (g.id === programId ? { ...g, applications: g.applications.map((a) => (a.id === appId ? { ...a, milestones: a.milestones.map((m) => (m.id === milestoneId ? { ...m, status: "disbursed" } : m)) } : a)) } : g)),
+   620→        operations: [{ id, module: "grants", title: `Milestone disbursement — ${ms.name} (${app.applicant})`, encRef: `enc_op_${Math.random().toString(16).slice(2, 6)}`, amountUsd: ms.amountUsd, state: "SETTLED", policyVersion: "grant-v1.4", idempotencyKey: idempotencyKey(), txRef: tx, createdAt: now(), updatedAt: now() }, ...p.operations],
+   621→        budgets: p.budgets.map((b) => (b.id === "b2" ? { ...b, spentUsd: b.spentUsd + ms.amountUsd } : b)),
+   622→      }));
+   623→      audit("grants", currentUser.name, "milestone.disbursed", `${ms.name} — ${ms.amountUsd.toLocaleString()} USD reference settled (SIMULATED ${tx}).`, "PUBLIC", tx);
+   624→      pushToast({ kind: "success", title: "Milestone disbursed", body: "Settled against encrypted allocation (simulated settlement)." });
+   625→      knotPulse(1.2);
+   626→      feedback("success");
+   627→    },
+   628→
+   629→    /* ---- procurement ---- */
+   630→    submitBid: async (rfqId, vendorName, amountUsd) => {
+   631→      const ev = await encryptValue(String(amountUsd));
+   632→      setState((p) => ({
+   633→        ...p,
+   634→        rfqs: p.rfqs.map((r) => (r.id === rfqId ? {
+   635→          ...r,
+   636→          bids: [...r.bids, { id: `sb_${Math.random().toString(36).slice(2, 8)}`, vendorId: `v_${Math.random().toString(36).slice(2, 6)}`, vendorName, encRef: ev.encRef, amountUsd, submittedAt: now(), valid: true }],
+   637→        } : r)),
+   638→      }));
+   639→      audit("procurement", vendorName, "bid.sealed", `Sealed offer submitted (${ev.encRef}) — stored encrypted; amount hidden until authorized disclosure.`, "ENCRYPTED", rfqId);
+   640→      pushToast({ kind: "success", title: "Offer sealed", body: "Encrypted at submission. Amounts stay hidden until authorized evaluation." });
+   641→    },
+   642→    beginEvaluation: (rfqId) => {
+   643→      setState((p) => ({ ...p, rfqs: p.rfqs.map((r) => (r.id === rfqId ? { ...r, status: "evaluating" } : r)) }));
+   644→      audit("procurement", currentUser.name, "evaluation.begun", "Sealed evaluation window opened for authorized evaluators only.", "RESTRICTED", rfqId);
+   645→      pushToast({ kind: "info", title: "Evaluation window open", body: "Only authorized evaluators can access sealed amounts." });
+   646→    },
+   647→    awardBid: (rfqId, bidId) => {
+   648→      const rfq = stateRef.current.rfqs.find((r) => r.id === rfqId);
+   649→      const bid = rfq?.bids.find((b) => b.id === bidId);
+   650→      if (!rfq || !bid) return;
+   651→      setState((p) => ({ ...p, rfqs: p.rfqs.map((r) => (r.id === rfqId ? { ...r, status: "awarded", award: { vendorId: bid.vendorId, vendorName: bid.vendorName, bidId } } : r)) }));
+   652→      audit("procurement", currentUser.name, "award.selected", `${bid.vendorName} selected against published criteria; commercial value still sealed pending disclosure policy.`, "RESTRICTED", rfqId);
+   653→      pushToast({ kind: "success", title: "Award authorized", body: `${bid.vendorName} selected. Outcome disclosure pending.` });
+   654→    },
+   655→    discloseOutcome: (rfqId) => {
+   656→      const rfq = stateRef.current.rfqs.find((r) => r.id === rfqId);
+   657→      if (!rfq?.award) return;
+   658→      const bid = rfq.bids.find((b) => b.id === rfq.award!.bidId);
+   659→      setState((p) => ({ ...p, rfqs: p.rfqs.map((r) => (r.id === rfqId ? { ...r, status: "disclosed", disclosed: { amountUsd: bid?.amountUsd ?? 0, at: now() } } : r)) }));
+   660→      audit("procurement", currentUser.name, "outcome.disclosed", `Award disclosed per policy: ${rfq.award.vendorName}. Losing offers remain sealed permanently.`, "PUBLIC", rfqId);
+   661→      pushToast({ kind: "success", title: "Outcome disclosed", body: "Only the award is public; losing sealed offers stay encrypted." });
+   662→    },
+   663→
+   664→    /* ---- agents ---- */
+   665→    createAgent: (a) => {
+   666→      const id = `ag_${Math.random().toString(36).slice(2, 8)}`;
+   667→      setState((p) => ({
+   668→        ...p,
+   669→        agents: [{ id, name: a.name, purpose: a.purpose, mandate: ["operation.propose"], capabilities: a.capabilities, spendLimitUsd: a.spendLimitUsd, spentUsd: 0, txLimitUsd: a.txLimitUsd, requiresHumanApproval: a.requiresHumanApproval, status: "active", expiresAt: a.expiresAt, executions: [] }, ...p.agents],
+   670→      }));
+   671→      audit("agents", currentUser.name, "agent.created", `${a.name} registered with explicit mandate envelope; no wallet or decryption access granted by default.`, "PUBLIC", id);
+   672→      pushToast({ kind: "success", title: "Agent created", body: "Mandate-bound. No unrestricted wallet or decryption access." });
+   673→    },
+   674→    setAgentStatus: (id, status) => {
+   675→      setState((p) => ({ ...p, agents: p.agents.map((a) => (a.id === id ? { ...a, status } : a)) }));
+   676→      const ag = stateRef.current.agents.find((a) => a.id === id);
+   677→      audit("agents", currentUser.name, "agent.status", `${ag?.name ?? id} → ${status.toUpperCase()}. Revocation is prospective; prior executions remain evidence.`, "PUBLIC", id);
+   678→      pushToast({ kind: status === "revoked" ? "warning" : "info", title: `Agent ${status}`, body: status === "revoked" ? "Future operations blocked; execution history retained as evidence." : undefined });
+   679→    },
+   680→    agentPrepare: (agentId, op) => {
+   681→      const st = stateRef.current;
+   682→      const agent = st.agents.find((a) => a.id === agentId);
+   683→      if (!agent) return;
+   684→      const execId = `ae_${Math.random().toString(36).slice(2, 8)}`;
+   685→      const actor = `${agent.name} (autonomous)`;
+   686→      if (agent.status !== "active") {
+   687→        setState((p) => ({ ...p, agents: p.agents.map((a) => (a.id === agentId ? { ...a, executions: [{ id: execId, action: op.action, detail: `Blocked — agent is ${agent.status}.`, state: "rejected", at: now() }, ...a.executions] } : a)) }));
+   688→        pushToast({ kind: "critical", title: "Operation blocked", body: `Agent is ${agent.status}.` });
+   689→        return;
+   690→      }
+   691→      if (op.amountUsd > agent.txLimitUsd || agent.spentUsd + op.amountUsd > agent.spendLimitUsd) {
+   692→        setState((p) => ({ ...p, agents: p.agents.map((a) => (a.id === agentId ? { ...a, executions: [{ id: execId, action: op.action, detail: `Mandate bound rejected ${op.action} (${op.amountUsd.toLocaleString()} USD reference exceeds encrypted limits).`, state: "rejected", at: now() }, ...a.executions] } : a)) }));
+   693→        audit("security", "Policy engine", "mandate.violation", `Agent ${agent.name} exceeded mandate envelope (${op.action}, ${op.amountUsd.toLocaleString()} USD reference) — rejected and logged.`, "RESTRICTED", agentId);
+   694→        notify("Mandate bound enforced", `${agent.name} attempted an out-of-mandate operation — rejected.`, "critical");
+   695→        pushToast({ kind: "critical", title: "Rejected by mandate bound", body: "Encrypted limit check failed. Incident logged." });
+   696→        knotPulse(0.4);
+   697→        feedback("critical");
+   698→        return;
+   699→      }
+   700→      if (agent.requiresHumanApproval) {
+   701→        const execRef = execId;
+   702→        const aprId = `apr_${Math.random().toString(36).slice(2, 8)}`;
+   703→        const opId = `op_${Math.random().toString(36).slice(2, 8)}`;
+   704→        setState((p) => ({
+   705→          ...p,
+   706→          agents: p.agents.map((a) => (a.id === agentId ? { ...a, executions: [{ id: execRef, action: op.action, detail: `${op.justification || "Prepared operation"} — encrypted mandate check passed; human approval gate engaged.`, state: "awaiting_approval", at: now() }, ...a.executions] } : a)),
+   707→          approvals: [{ id: aprId, module: "agents", title: `Agent ${op.action} — ${op.amountUsd.toLocaleString()} USD reference`, context: op.justification || "Prepared within mandate; human approval gate engaged.", requestedBy: actor, requiredCount: 2, decisions: [], status: "pending", expiresAt: new Date(Date.now() + 72 * 3600e3).toISOString(), opId: execRef, createdAt: now() }, ...p.approvals],
+   708→          operations: [{ id: opId, module: "agents", title: `Agent ${op.action}`, encRef: `enc_op_${Math.random().toString(16).slice(2, 6)}`, amountUsd: op.amountUsd, state: "PENDING_APPROVAL", policyVersion: "agent-v1.1", idempotencyKey: idempotencyKey(), createdAt: now(), updatedAt: now() }, ...p.operations],
+   709→        }));
+   710→        audit("agents", actor, "policy_evaluation", `Mandate bound satisfied for ${op.action}; human approval gate engaged (${aprId}).`, "ENCRYPTED", agentId);
+   711→        notify("Agent gate triggered", `${agent.name} requires officer approval for ${op.action}.`, "warning");
+   712→        pushToast({ kind: "warning", title: "Human approval required", body: "Encrypted mandate check passed — escalated to 2-of-2 officers." });
+   713→        return;
+   714→      }
+   715→      const tx = simRef(execId);
+   716→      setState((p) => ({
+   717→        ...p,
+   718→        agents: p.agents.map((a) => (a.id === agentId ? { ...a, spentUsd: a.spentUsd + op.amountUsd, executions: [{ id: execId, action: op.action, detail: `${op.justification || "Prepared operation"} — executed within mandate.`, state: "executed", txRef: tx, at: now() }, ...a.executions] } : a)),
+   719→      }));
+   720→      audit("agents", actor, "operation.executed", `${op.action} executed within mandate (SIMULATED ${tx}).`, "PUBLIC", tx);
+   721→      pushToast({ kind: "success", title: "Executed within mandate", body: "Settlement simulated; evidence recorded." });
+   722→      knotPulse(1);
+   723→    },
+   724→
+   725→    /* ---- organization ---- */
+   726→    inviteMember: (m) => {
+   727→      setState((p) => ({ ...p, members: [...p.members, { id: `m_${Math.random().toString(36).slice(2, 8)}`, name: m.name, email: m.email, role: m.role, wallet: D.fakeAddr(m.name), status: "invited", joinedAt: now() }] }));
+   728→      audit("organization", currentUser.name, "member.invited", `${m.name} invited as ${m.role}.`, "PUBLIC");
+   729→      pushToast({ kind: "success", title: "Invitation sent", body: `${m.name} invited as ${m.role}.` });
+   730→    },
+   731→    setMemberRole: (id, role) => {
+   732→      setState((p) => ({ ...p, members: p.members.map((m) => (m.id === id ? { ...m, role } : m)) }));
+   733→      const m = stateRef.current.members.find((x) => x.id === id);
+   734→      audit("organization", currentUser.name, "role.changed", `${m?.name ?? id} role → ${role}. Outstanding approvals involving former approver role will be re-evaluated.`, "PUBLIC", id);
+   735→      pushToast({ kind: "info", title: "Role updated", body: `${m?.name ?? "Member"} is now ${role}.` });
+   736→    },
+   737→    setMemberStatus: (id, status) => {
+   738→      setState((p) => ({ ...p, members: p.members.map((m) => (m.id === id ? { ...m, status } : m)) }));
+   739→      const m = stateRef.current.members.find((x) => x.id === id);
+   740→      const name = m?.name ?? id;
+   741→      audit("organization", currentUser.name, status === "suspended" ? "member.suspended" : "member.reinstated", `${name} ${status}. Future access revoked${status === "suspended" ? "; applicable credentials rotated; outstanding approvals re-evaluated" : ""}.`, "RESTRICTED", id);
+   742→      pushToast({ kind: status === "suspended" ? "warning" : "success", title: status === "suspended" ? "Member suspended" : "Member reinstated", body: status === "suspended" ? "Prospective access revoked; prior decrypts cannot be recalled." : undefined });
+   743→    },
+   744→    updateOrg: (p2) => {
+   745→      setState((p) => ({ ...p, org: { ...p.org, ...p2 } }));
+   746→      audit("organization", currentUser.name, "org.updated", `Settings updated: ${Object.keys(p2).join(", ")}.`, "PUBLIC");
+   747→    },
+   748→    toggleEmergencyPause: () => {
+   749→      const next = !stateRef.current.emergencyPaused;
+   750→      setState((p) => ({ ...p, emergencyPaused: next }));
+   751→      audit("security", currentUser.name, next ? "emergency.pause" : "emergency.resume", next ? "Emergency pause ENGAGED — all financial operations blocked pending security review." : "Emergency pause lifted after review.", "RESTRICTED");
+   752→      notify(next ? "Emergency pause engaged" : "Pause lifted", next ? "All confidential operations are blocked." : "Operations may resume.", next ? "critical" : "success");
+   753→      pushToast({ kind: next ? "critical" : "success", title: next ? "Emergency pause engaged" : "Pause lifted", body: next ? "Every financial operation is blocked." : "Welcome back." });
+   754→    },
+   755→    resetWorkspace: () => {
+   756→      try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+   757→      setState(seedState());
+   758→      pushToast({ kind: "info", title: "Workspace reset", body: "Demo data restored to seed state." });
+   759→    },
+   760→
+   761→    /* ---- developer ---- */
+   762→    createApiKey: (label, scopes) => {
+   763→      const full = `vlk_live_${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 14)}`;
+   764→      setState((p) => ({ ...p, apiKeys: [{ id: `k_${Math.random().toString(36).slice(2, 8)}`, label, masked: `${full.slice(0, 12)}••••••••${full.slice(-4)}`, createdAt: now(), scopes, status: "active" }, ...p.apiKeys] }));
+   765→      audit("developer", currentUser.name, "apikey.created", `API key "${label}" issued with scopes: ${scopes.join(", ")}.`, "RESTRICTED");
+   766→      return full;
+   767→    },
+   768→    revokeApiKey: (id) => {
+   769→      setState((p) => ({ ...p, apiKeys: p.apiKeys.map((k) => (k.id === id ? { ...k, status: "revoked" } : k)) }));
+   770→      audit("developer", currentUser.name, "apikey.revoked", `API key ${id} revoked prospectively.`, "RESTRICTED", id);
+   771→      pushToast({ kind: "warning", title: "Key revoked", body: "Requests with this key will fail immediately." });
+   772→    },
+   773→    addWebhook: (url, events) => {
+   774→      setState((p) => ({ ...p, webhooks: [...p.webhooks, { id: `wh_${Math.random().toString(36).slice(2, 8)}`, url, events, status: "active", secretMasked: `whsec_••••••••••••${Math.random().toString(16).slice(2, 6)}`, deliveries: [] }] }));
+   775→      audit("developer", currentUser.name, "webhook.created", `Endpoint ${url} subscribed to: ${events.join(", ")}. Payloads are signed; consumers must be idempotent.`, "PUBLIC");
+   776→      pushToast({ kind: "success", title: "Webhook registered", body: "Signed payloads enabled; dedupe by delivery id." });
+   777→    },
+   778→    toggleWebhook: (id) => {
+   779→      setState((p) => ({ ...p, webhooks: p.webhooks.map((w) => (w.id === id ? { ...w, status: w.status === "active" ? "paused" : "active" } : w)) }));
+   780→    },
+   781→    deleteWebhook: (id) => {
+   782→      setState((p) => ({ ...p, webhooks: p.webhooks.filter((w) => w.id !== id) }));
+   783→      audit("developer", currentUser.name, "webhook.deleted", `Webhook ${id} removed.`, "PUBLIC", id);
+   784→    },
+   785→    testWebhook: (id) => {
+   786→      setState((p) => ({
+   787→        ...p,
+   788→        webhooks: p.webhooks.map((w) => (w.id === id ? { ...w, deliveries: [{ id: `wd_${Math.random().toString(36).slice(2, 8)}`, at: now(), event: "ping.test", code: 200, ms: 120 + Math.floor(Math.random() * 160) }, ...w.deliveries] } : w)),
+   789→      }));
+   790→      pushToast({ kind: "success", title: "Test delivery sent (simulated)", body: "Delivery recorded with response code 200." });
+   791→    },
+   792→
+   793→    /* ---- notifications ---- */
+   794→    markAllNotifsRead: () => setState((p) => ({ ...p, notifs: p.notifs.map((n) => ({ ...n, read: true })) })),
+   795→    dismissNotif: (id) => setState((p) => ({ ...p, notifs: p.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
+   796→
+   797→    /* ---- bulk + delegation (approvals) ---- */
+   798→    bulkDecide: (decision) => {
+   799→      const me = currentUser.name;
+   800→      const eligible = stateRef.current.approvals.filter(
+   801→        (a) => a.status === "pending" && !a.decisions.some((d) => d.name === me),
+   802→      );
+   803→      for (const a of eligible) actionsRef.current?.decideApproval(a.id, decision, decision === "approved" ? "Bulk-approved from queue." : "Bulk-rejected from queue.");
+   804→      return eligible.length;
+   805→    },
+   806→    delegateApprovals: (d) => {
+   807→      const id = `dg_${Math.random().toString(36).slice(2, 8)}`;
+   808→      setState((p) => ({
+   809→        ...p,
+   810→        disclosures: [{ id, scope: "approvals:decide", grantedTo: d.toMemberName, grantedBy: currentUser.name, createdAt: now(), expiresAt: new Date(Date.now() + d.days * 864e5).toISOString(), status: "active", note: d.note || "Delegated approval authority (time-boxed)." }, ...p.disclosures],
+   811→      }));
+   812→      audit("approvals", currentUser.name, "approval.delegated", `Decision authority delegated to ${d.toMemberName} for ${d.days} days — recorded as a revocable, time-boxed disclosure grant.`, "RESTRICTED", id);
+   813→      notify("Approvals delegated", `${d.toMemberName} may decide pending approvals until expiry.`, "warning");
+   814→      pushToast({ kind: "info", title: "Delegation recorded", body: `Time-boxed grant for ${d.toMemberName} created.`, action: () => actionsRef.current?.revokeDisclosure(id) });
+   815→    },
+   816→
+   817→    /* ---- rfq + grant wizards + intake ---- */
+   818→    createRfq: (r) => {
+   819→      const id = `rfq_${Math.random().toString(36).slice(2, 8)}`;
+   820→      setState((p) => ({
+   821→        ...p,
+   822→        rfqs: [{ id, title: r.title, description: r.description, status: "open", closesAt: new Date(Date.now() + r.closesInDays * 864e5).toISOString(), bids: [], criteria: r.criteria, evaluators: [currentUser.name] }, ...p.rfqs],
+   823→      }));
+   824→      audit("procurement", currentUser.name, "rfq.created", `${r.title} opened for sealed bids — closes in ${r.closesInDays} day(s). Bid amounts are encrypted at commit.`, "PUBLIC", id);
+   825→      notify("RFP opened", `${r.title} is accepting sealed bids.`, "info");
+   826→      pushToast({ kind: "success", title: "RFP created", body: "Sealed-bid window is open. Countdown started." });
+   827→      return id;
+   828→    },
+   829→    createProgram: (pg) => {
+   830→      const id = `gp_${Math.random().toString(36).slice(2, 8)}`;
+   831→      setState((p) => ({
+   832→        ...p,
+   833→        programs: [{ id, name: pg.name, description: pg.description, totalUsd: pg.totalUsd, eligibility: pg.eligibility, applications: [], createdAt: now() }, ...p.programs],
+   834→      }));
+   835→      audit("grants", currentUser.name, "program.created", `${pg.name} created with encrypted ceiling reference ${pg.totalUsd.toLocaleString()} USD.`, "ENCRYPTED", id);
+   836→      pushToast({ kind: "success", title: "Program created", body: `${pg.name} is live with sealed review.` });
+   837→      return id;
+   838→    },
+   839→    submitApplication: (programId, a) => {
+   840→      const appId = `ga_${Math.random().toString(36).slice(2, 8)}`;
+   841→      setState((p) => ({
+   842→        ...p,
+   843→        programs: p.programs.map((pg) => (pg.id === programId ? {
+   844→          ...pg,
+   845→          applications: [{ id: appId, applicant: a.applicant, title: a.title, summary: a.summary, requestedUsd: a.requestedUsd, status: "submitted", milestones: [
+   846→            { id: "ms1", name: "Kickoff & scoping", amountUsd: Math.round(a.requestedUsd * 0.3), status: "locked", dueAt: new Date(Date.now() + 30 * 864e5).toISOString() },
+   847→            { id: "ms2", name: "Midpoint delivery", amountUsd: Math.round(a.requestedUsd * 0.4), status: "locked", dueAt: new Date(Date.now() + 60 * 864e5).toISOString() },
+   848→            { id: "ms3", name: "Final report", amountUsd: Math.round(a.requestedUsd * 0.3), status: "locked", dueAt: new Date(Date.now() + 90 * 864e5).toISOString() },
+   849→          ] }, ...pg.applications],
+   850→        } : pg)),
+   851→      }));
+   852→      audit("grants", currentUser.name, "application.received", `${a.applicant} — "${a.title}" submitted for sealed review (encrypted ask).`, "ENCRYPTED", appId);
+   853→      pushToast({ kind: "success", title: "Application received", body: "Entered pipeline at REVIEW-queued stage with milestone template." });
+   854→    },
+   855→  }), [audit, applyApprovalOutcome, currentUser, feedback, guard, knotPulse, notify, pushToast, settleOperation]);
+   856→  actionsRef.current = actions;
+   857→
+   858→  const value = useMemo<Store>(() => ({ state, hydrated, currentUser, toasts, pushToast, dismissToast, knotPulse, actions }), [state, hydrated, currentUser, toasts, pushToast, dismissToast, knotPulse, actions]);
+   859→
+   860→  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+   861→}
+   862→

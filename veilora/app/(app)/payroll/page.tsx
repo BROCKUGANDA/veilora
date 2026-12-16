@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtUsd, fmtDateTime, timeAgo, cn, downloadJson } from "@/lib/format";
 import { Badge, Card, Countdown, EncCell, Empty, Field, Modal, PageHead, StateChip, Tabs, Timeline, SimBadge } from "@/components/ui";
+import { Permitted } from "@/components/RouteGuard";
 import { IconPayroll, IconPlay, IconPlus, IconLock, IconProof, IconEyeOff, IconUpload, IconCsv, IconUsers, IconCheck, IconX, IconAlert } from "@/components/Icons";
 
 interface CsvRow { name: string; team: string; compUsd: number; }
@@ -24,7 +25,7 @@ export default function PayrollStudio() {
   const [csvText, setCsvText] = useState("");
   const [preview, setPreview] = useState<{ rows: CsvRow[]; dupes: string[]; errors: string[] } | null>(null);
   const [contrib, setContrib] = useState({ name: "", team: "Engineering", wallet: "", compUsd: 3000 });
-  const [demoRunning, setDemoRunning] = useState(false);
+  const demoRunning = ws.demoRun.active; /* shared run state — also live on the Command Center */
   const [preset, setPreset] = useState("monthly");
   const [lint, setLint] = useState<{ ok: boolean; items: { level: "critical" | "warning" | "info"; text: string }[] } | null>(null);
   const started = useRef(false);
@@ -109,12 +110,14 @@ export default function PayrollStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /* Follow the shared demo run: select the batch the demo is working on. */
+  useEffect(() => {
+    if (ws.demoRun.batchId) setSelectedBatch(ws.demoRun.batchId);
+  }, [ws.demoRun.batchId]);
+
   const runDemo = async () => {
-    if (demoRunning) return;
-    setDemoRunning(true);
+    if (ws.demoRun.active) return;
     await actions.guidedPayrollDemo("pb_dec_2026");
-    setSelectedBatch("pb_dec_2026");
-    setDemoRunning(false);
   };
 
   const parseCsv = (text: string) => {
@@ -147,9 +150,11 @@ export default function PayrollStudio() {
           <>
             <button className="btn ghost sm" onClick={() => setCsvOpen(true)}><IconCsv size={14} /> CSV import</button>
             <button className="btn ghost sm" onClick={() => setAddContribOpen(true)}><IconPlus size={14} /> Contributor</button>
-            <button className="btn primary sm" disabled={demoRunning} onClick={runDemo}>
-              <IconPlay size={13} /> {demoRunning ? "Demo running…" : "Run guided demo"}
-            </button>
+            <Permitted perm="act:payroll.create">
+              <button className="btn primary sm" disabled={demoRunning} onClick={runDemo}>
+                <IconPlay size={13} /> {demoRunning ? "Demo running…" : ws.demoRun.outcome === "settled" ? "Run demo again" : "Run guided demo"}
+              </button>
+            </Permitted>
           </>
         }
       />
@@ -249,10 +254,10 @@ export default function PayrollStudio() {
               subtitle={`Created ${timeAgo(batch.createdAt)} · policy ${batch.policyVersion} pinned`}
               actions={
                 <>
-                  {batch.state === "DRAFT" && <button className="btn sm ghost" onClick={() => actions.validateBatch(batch.id)}>Validate</button>}
-                  {batch.state === "VALIDATING" && <button className="btn sm primary" onClick={() => actions.encryptBatch(batch.id)}><IconLock size={13} /> Encrypt inputs</button>}
-                  {batch.state === "READY_FOR_APPROVAL" && <button className="btn sm primary" onClick={() => actions.requestBatchApproval(batch.id)}>Request approval (2-of-2)</button>}
-                  {batch.state === "APPROVED" && <button className="btn sm verified" onClick={() => actions.executeBatch(batch.id)}><IconPlay size={13} /> Execute settlement</button>}
+                  {batch.state === "DRAFT" && <Permitted perm="act:payroll.create"><button className="btn sm ghost" onClick={() => actions.validateBatch(batch.id)}>Validate</button></Permitted>}
+                  {batch.state === "VALIDATING" && <Permitted perm="act:payroll.encrypt"><button className="btn sm primary" onClick={() => actions.encryptBatch(batch.id)}><IconLock size={13} /> Encrypt inputs</button></Permitted>}
+                  {batch.state === "READY_FOR_APPROVAL" && <Permitted perm="act:payroll.create"><button className="btn sm primary" onClick={() => actions.requestBatchApproval(batch.id)}>Request approval (2-of-2)</button></Permitted>}
+                  {batch.state === "APPROVED" && <Permitted perm="act:payroll.execute"><button className="btn sm verified" onClick={() => actions.executeBatch(batch.id)}><IconPlay size={13} /> Execute settlement</button></Permitted>}
                 </>
               }
             >

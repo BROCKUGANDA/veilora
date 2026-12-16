@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useWorkspace } from "@/lib/store";
-import { fmtUsd, timeAgo } from "@/lib/format";
-import { Badge, Card, PageHead, StateChip, Stat, SimBadge, type BadgeVariant } from "@/components/ui";
+import { fmtUsd, timeAgo, cn } from "@/lib/format";
+import { Badge, Card, PageHead, StateChip, Stat, SimBadge, Stepper, type BadgeVariant } from "@/components/ui";
 import { Sparkline, FlowGraph, Gauge } from "@/components/charts";
-import { IconPayroll, IconAgents, IconIncident, IconArrowRight, IconLock, IconBoundary } from "@/components/Icons";
+import { IconPayroll, IconAgents, IconIncident, IconArrowRight, IconLock, IconBoundary, IconPlay } from "@/components/Icons";
 
 export default function CommandCenter() {
   const ws = useWorkspace();
@@ -68,6 +68,54 @@ export default function CommandCenter() {
           </div>
         </Stat>
       </div>
+
+      {/* GUIDED DEMO — the flagship end-to-end sequence, runnable from here */}
+      <Card
+        title="Guided demo — the full confidential sequence"
+        subtitle="encrypt → policy → approve → settle · everything below stays confidential end-to-end"
+        accent
+        className="mt-4"
+        actions={
+          <div className="row" style={{ gap: 8 }}>
+            {ws.demoRun.outcome === "settled" ? <Badge variant="verified" pulse>settled — evidence sealed</Badge> : null}
+            {ws.demoRun.outcome === "blocked" ? <Badge variant="warning">stopped by policy — see notes</Badge> : null}
+            <button
+              className="btn primary sm"
+              disabled={ws.demoRun.active}
+              onClick={() => ws.actions.guidedPayrollDemo()}
+            >
+              <IconPlay size={13} /> {ws.demoRun.active ? "Running…" : "Run the demo here"}
+            </button>
+            <Link href="/payroll" className="btn ghost sm" style={{ textDecoration: "none" }}>Open Payroll Studio</Link>
+          </div>
+        }
+      >
+        <div className="demo-body">
+          <Stepper
+            steps={ws.demoRun.steps.map((s) => ({
+              label: s.label,
+              note: s.note,
+              state: s.state as "done" | "active" | "pending" | "failed",
+            }))}
+          />
+          <div className="row-wrap mt-3" style={{ gap: 8 }}>
+            {ws.demoRun.batchId ? (
+              <span className="tag">Batch: <strong>{ws.demoRun.batchPeriod || ws.demoRun.batchId}</strong></span>
+            ) : (
+              <span className="tag">A demo batch is prepared automatically from the active roster</span>
+            )}
+            <span className="tag">Individual amounts: <Badge variant="encrypted">ENCRYPTED</Badge></span>
+            <span className="tag">Settlement: <Badge variant="sim">SIMULATED</Badge></span>
+          </div>
+          <div className={cn("demo-note", ws.demoRun.outcome === "blocked" && "warn")}>
+            {ws.demoRun.active
+              ? "Watch the steps light up — real operations run through this exact same sequence, with the same checks and the same evidence."
+              : ws.demoRun.outcome === "settled"
+                ? "That is the whole story: inputs were encrypted, the encrypted policy passed, two officers approved, and the settlement settled — with zero plaintext amounts exposed at any point."
+                : "One click runs the complete lifecycle on a prepared batch. Nothing is typed twice, no values are revealed, and every step is audited."}
+          </div>
+        </div>
+      </Card>
 
       {/* SPOTLIGHT ROW — health, budget burn, pulse */}
       <div className="grid mt-4 grid3">
@@ -224,7 +272,7 @@ export default function CommandCenter() {
           </Card>
 
           {/* Security events */}
-          <Card title="Security events" subtitle="Denials, mandate bounds and incidents" actions={<Link href="/activity" className="btn sm ghost" style={{ textDecoration: "none" }}>Evidence</Link>}>
+          <Card title="Security events" subtitle="Denied actions, limit breaches and incidents" actions={<Link href="/activity" className="btn sm ghost" style={{ textDecoration: "none" }}>Evidence</Link>}>
             <div className="stack-3">
               {secEvents.slice(0, 4).map((e) => (
                 <div key={e.id} className="row" style={{ alignItems: "flex-start", gap: 10 }}>

@@ -10,13 +10,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn, downloadJson, shortAddr } from "@/lib/format";
 import { useWorkspace } from "@/lib/store";
+import { useAuth } from "@/lib/auth";
+import { can, canAccessRoute } from "@/lib/rbac";
 import { Badge, Modal, Switch, Toasts } from "./ui";
 import {
   VeilGlyph, IconOverview, IconTreasury, IconPayroll, IconGrants, IconProcurement,
   IconAgents, IconIntelligence, IconActivity, IconApprovals, IconDeveloper,
   IconOrganization, IconSearch, IconBell, IconWallet, IconChevronDown, IconMenu,
   IconShield, IconCommand, IconGlobe, IconUser, IconRefresh, IconSettings,
-  IconEyeOff, IconZap,
+  IconEyeOff, IconZap, IconClock,
 } from "./Icons";
 
 const NAV = [
@@ -44,10 +46,13 @@ const NAV = [
 const PALETTE_ACTIONS = [
   { id: "act-connect", label: "Connect demo wallet", group: "Action" },
   { id: "act-dec-batch", label: "Payroll: run guided demo (encrypt → policy → approve → settle)", group: "Action" },
+  { id: "act-demo-here", label: "Run guided demo from Command Center", group: "Action" },
   { id: "act-approval", label: "Go to pending approvals", group: "Action" },
   { id: "act-pause", label: "Security: toggle emergency pause", group: "Action" },
   { id: "act-veil", label: "Privacy veil: blur every encrypted reference", group: "Action" },
   { id: "act-shortcuts", label: "Keyboard shortcuts — help overlay", group: "Action" },
+  { id: "act-pricing", label: "Plans, trial & billing", group: "Account" },
+  { id: "act-signout", label: "Sign out of the demo session", group: "Account" },
   { id: "act-export", label: "Export activity & evidence pack (JSON)", group: "Action" },
   { id: "act-reset", label: "Reset demo workspace to seed state", group: "Action" },
 ];
@@ -67,6 +72,7 @@ const SHORTCUTS: [string, string][] = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const ws = useWorkspace();
+  const auth = useAuth();
   const { state, actions, currentUser } = ws;
   const pathname = usePathname();
   const router = useRouter();
@@ -154,6 +160,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pending = state.approvals.filter((a) => a.status === "pending").length;
   const unread = state.notifs.filter((n) => !n.read).length;
 
+  /* RBAC: navigation shows only modules the current role may open */
+  const navForRole = useMemo(() => NAV
+    .map((g) => ({ ...g, items: g.items.filter((i) => canAccessRoute(currentUser.role, i.href)) }))
+    .filter((g) => g.items.length > 0),
+  [currentUser.role]);
+
   const paletteItems = useMemo(() => {
     const nav = NAV.flatMap((g) => g.items.map((i) => ({ id: i.href, label: i.label, group: "Navigate" })));
     const all = [...PALETTE_ACTIONS, ...nav];
@@ -163,22 +175,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const runPalette = (id: string) => {
     setPaletteOpen(false); setQuery("");
-    if (id.startsWith("/")) { router.push(id); return; }
+    if (id.startsWith("/")) {
+      /* navigate only where the role may go; the RouteGuard explains denials */
+      router.push(id);
+      return;
+    }
+    /* action-level RBAC: the palette respects the same matrix as the buttons */
+    const deny = (what: string) => ws.pushToast({
+      kind: "warning",
+      title: "Not available for your role",
+      body: `${what} is outside the ${currentUser.role} role. Switch identity from your profile to try it.`,
+    });
     if (id === "act-connect") actions.connectWallet();
     if (id === "act-approval") router.push("/approvals");
-    if (id === "act-pause") actions.toggleEmergencyPause();
+    if (id === "act-pause") {
+      if (can(currentUser.role, "act:security.pause")) actions.toggleEmergencyPause();
+      else deny("The emergency pause");
+    }
     if (id === "act-dec-batch") router.push("/payroll?demo=1");
+    if (id === "act-demo-here") {
+      if (can(currentUser.role, "act:payroll.create")) actions.guidedPayrollDemo();
+      else deny("Running the guided demo");
+    }
     if (id === "act-veil") actions.setPref("veil", !ws.state.prefs.veil);
     if (id === "act-shortcuts") setShortcutsOpen(true);
+    if (id === "act-pricing") router.push("/pricing");
+    if (id === "act-signout") { auth.signOut(); router.replace("/signin"); }
     if (id === "act-reset") actions.resetWorkspace();
-    if (id === "act-export") downloadJson("veilora-evidence-pack.json", {
-      exportedAt: new Date().toISOString(),
-      simulationNotice: "Sandbox export — all references are SIM_-prefixed simulation artifacts.",
-      org: ws.state.org.name,
-      operations: ws.state.operations,
-      audit: ws.state.audit.slice(0, 200),
-      disclosures: ws.state.disclosures,
-    });
+    if (id === "act-export") {
+      if (can(currentUser.role, "act:evidence.export")) downloadJson("veilora-evidence-pack.json", {
+        exportedAt: new Date().toISOString(),
+        simulationNotice: "Sandbox export — all references are SIM_-prefixed simulation artifacts.",
+        org: ws.state.org.name,
+        operations: ws.state.operations,
+        audit: ws.state.audit.slice(0, 200),
+        disclosures: ws.state.disclosures,
+      });
+      else deny("Evidence pack export");
+    }
   };
 
   const walletBtn = state.wallet.connected ? (
@@ -230,7 +264,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav className="sidebar-main">
-          {NAV.map((g) => (
+          {navForRole.map((g) => (
             <div key={g.group}>
               <div className="nav-section">{g.group}</div>
               {g.items.map(({ href, label, Icon }) => {
@@ -291,6 +325,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           ) : null}
 
+          {auth.planState === "trial" && auth.trial.daysLeft <= 2 ? (
+            <Link href="/pricing" className={cn("trial-chip", auth.trial.daysLeft === 0 && "urgent")} style={{ textDecoration: "none" }}>
+              <IconClock size={12} />
+              {auth.trial.daysLeft > 0 ? `${auth.trial.daysLeft} day${auth.trial.daysLeft === 1 ? "" : "s"} of trial left` : `${auth.trial.hoursLeft}h of trial left`}
+            </Link>
+          ) : null}
+
           {walletBtn}
 
           <button className="iconbtn" onClick={() => setDd(dd === "notif" ? "none" : "notif")} aria-label="Notifications">
@@ -324,15 +365,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="orgmark" style={{ width: 24, height: 24, borderRadius: 7, fontSize: 11 }}>{currentUser.name.split(" ").map((s) => s[0]).slice(0, 2).join("")}</span>
           </button>
           {dd === "profile" ? (
-            <div className="dropdown">
-              <div className="dd-head">Signed in (simulated session)</div>
+            <div className="dropdown" style={{ minWidth: 300 }}>
+              <div className="dd-head">
+                Demo session
+                {auth.planState === "trial" ? (
+                  <Badge variant={auth.trial.daysLeft <= 2 ? "warning" : "info"}>{auth.trial.daysLeft}d {auth.trial.hoursLeft % 24}h left in trial</Badge>
+                ) : auth.planState === "subscribed" ? (
+                  <Badge variant="verified">{auth.subscription?.planId} plan</Badge>
+                ) : (
+                  <Badge variant="critical">trial ended</Badge>
+                )}
+              </div>
               <div className="dd-item" style={{ cursor: "default" }}>
                 <IconUser size={16} />
                 <div>
                   <div style={{ fontWeight: 600 }}>{currentUser.name}</div>
-                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{currentUser.role}</div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{currentUser.role} · acting identity</div>
                 </div>
               </div>
+
+              <div className="dd-section">Switch demo identity (RBAC)</div>
+              <div style={{ maxHeight: 200, overflowY: "auto" }}>
+                {state.members.filter((m) => m.status === "active" && m.id !== currentUser.id).slice(0, 7).map((m) => (
+                  <div key={m.id} className="dd-item" onClick={() => { actions.switchPersona(m.id); setDd("none"); }}>
+                    <span className="orgmark" style={{ width: 22, height: 22, borderRadius: 6, fontSize: 10 }}>{m.name.split(" ").map((s) => s[0]).slice(0, 2).join("")}</span>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 12.5 }}>{m.name}</div>
+                      <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>{m.role}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="dd-section">Preferences</div>
               <div className="dd-item" style={{ cursor: "default", display: "block" }}>
                 <div className="stack-3" style={{ marginTop: 4 }}>
                   <Switch on={state.prefs.motion} onChange={(v) => actions.setPref("motion", v)} label="Motion & 3D animation" />
@@ -342,11 +407,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Switch on={state.prefs.veil} onChange={(v) => actions.setPref("veil", v)} label="Privacy veil (blur encrypted refs)" />
                 </div>
               </div>
+              <div className="dd-item" onClick={() => { router.push("/pricing"); setDd("none"); }}>
+                <IconZap size={16} /><span>Plans, trial & billing</span>
+              </div>
+              {auth.planState !== "expired" ? (
+                <div className="dd-item" onClick={() => { auth.simulateTrialExpiry(); setDd("none"); }}>
+                  <IconClock size={16} /><span>Preview the end-of-trial gate (demo)</span>
+                </div>
+              ) : null}
               <div className="dd-item" onClick={() => { router.push("/organization"); setDd("none"); }}>
                 <IconSettings size={16} /><span>Organization settings</span>
               </div>
               <div className="dd-item" onClick={() => { actions.resetWorkspace(); setDd("none"); }}>
                 <IconRefresh size={16} /><span>Reset demo workspace</span>
+              </div>
+              <div className="dd-item danger" onClick={() => { auth.signOut(); router.replace("/signin"); }}>
+                <IconUser size={16} /><span>Sign out</span>
               </div>
             </div>
           ) : null}
@@ -420,23 +496,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <Toasts />
 
-      {/* ---- mobile bottom navigation (touch-first) ---- */}
+      {/* ---- mobile bottom navigation (touch-first, RBAC-scoped) ---- */}
       <nav className="bottomnav" aria-label="Mobile navigation">
-        {[
+        {([
           { href: "/command", label: "Command", Icon: IconOverview },
           { href: "/treasury", label: "Treasury", Icon: IconTreasury },
           { href: "/payroll", label: "Payroll", Icon: IconPayroll },
-        ].map(({ href, label, Icon }) => (
+        ] as const).filter((i) => canAccessRoute(currentUser.role, i.href)).map(({ href, label, Icon }) => (
           <Link key={href} href={href} className={cn("bn-item", pathname === href && "active")}>
             <Icon size={20} />
             <span>{label}</span>
           </Link>
         ))}
-        <Link href="/approvals" className={cn("bn-item", pathname === "/approvals" && "active")}>
-          <IconApprovals size={20} />
-          <span>Approvals</span>
-          {pending > 0 ? <span className="bn-badge num">{pending}</span> : null}
-        </Link>
+        {canAccessRoute(currentUser.role, "/approvals") ? (
+          <Link href="/approvals" className={cn("bn-item", pathname === "/approvals" && "active")}>
+            <IconApprovals size={20} />
+            <span>Approvals</span>
+            {pending > 0 ? <span className="bn-badge num">{pending}</span> : null}
+          </Link>
+        ) : null}
         <button className={cn("bn-item", moreOpen && "active")} onClick={() => setMoreOpen(true)}>
           <IconMenu size={20} />
           <span>More</span>
@@ -448,7 +526,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="sheet" role="dialog" aria-modal="true" aria-label="All modules">
             <div className="sheet-grab" />
             <div className="dd-head">All modules <Badge variant="sim">simulated workspace</Badge></div>
-            {NAV.flatMap((g) => g.items).filter((i) => ![
+            {navForRole.flatMap((g) => g.items).filter((i) => ![
               "/command", "/treasury", "/payroll", "/approvals",
             ].includes(i.href)).map(({ href, label, Icon }) => (
               <Link key={href} href={href} className="dd-item" onClick={() => setMoreOpen(false)}>

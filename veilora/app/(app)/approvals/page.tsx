@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtDateTime, cn, hoursUntil } from "@/lib/format";
 import { Badge, Card, ConfirmHold, Empty, Field, Modal, PageHead, Tabs } from "@/components/ui";
+import { Permitted } from "@/components/RouteGuard";
 import { IconApprovals, IconCheck, IconX, IconClock, IconAlert, IconUser } from "@/components/Icons";
 
 const MODULE_COLOR: Record<string, "encrypted" | "info" | "warning" | "fhe"> = {
@@ -99,12 +100,14 @@ export default function ApprovalsPage() {
                 </div>
               ) : (
                 <div className="row mt-3" style={{ gap: 8 }}>
-                  <button className="btn sm verified" onClick={() => actions.decideApproval(a.id, "approved")}>
-                    <IconCheck size={13} /> Approve as {currentUser.name}
-                  </button>
-                  <button className="btn sm danger" onClick={() => { setRejectFor(a.id); setReason(""); }}>
-                    <IconX size={13} /> Reject
-                  </button>
+                  <Permitted perm="act:approval.decide">
+                    <button className="btn sm verified" onClick={() => actions.decideApproval(a.id, "approved")}>
+                      <IconCheck size={13} /> Approve as {currentUser.name}
+                    </button>
+                    <button className="btn sm danger" onClick={() => { setRejectFor(a.id); setReason(""); }}>
+                      <IconX size={13} /> Reject
+                    </button>
+                  </Permitted>
                 </div>
               )}
             </Card>
@@ -117,7 +120,7 @@ export default function ApprovalsPage() {
               <div>· Thresholds are explicit per operation (default 2-of-2 officers); duplicates by the same officer cannot double-count.</div>
               <div>· Expiry invalidates execution authorization — an expired request must be re-raised.</div>
               <div>· Removing an approver re-evaluates outstanding requests; collected approvals from the removed role stop counting.</div>
-              <div>· Rejection cancels the linked operation through its state machine — nothing executes partially.</div>
+              <div>· A rejection cancels the linked operation in one atomic step — nothing ever executes halfway.</div>
             </div>
           </Card>
         )}
@@ -148,7 +151,7 @@ export default function ApprovalsPage() {
         <div className="overlay" onClick={() => setRejectFor(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: 17 }}>Reject operation</h3>
-            <p style={{ fontSize: 12.5, color: "var(--text-muted)" }}>Rejection cancels the linked operation via its state machine and records the reason as evidence.</p>
+            <p style={{ fontSize: 12.5, color: "var(--text-muted)" }}>A rejection cancels the linked operation in one atomic step, and your reason is kept as evidence.</p>
             <Field label="Reason (recorded)">
               <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. insufficient documentation for milestone claim" />
             </Field>
