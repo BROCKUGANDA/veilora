@@ -7,6 +7,8 @@ Organizations — enterprises, DAOs, foundations, NGOs, grant programs, procurem
 
 Built for the **BNB Privacy Hackathon** (Zama Confidential Onchain Finance track) by **AI Azimara** · Target chain: **BNB Smart Chain testnet (chainId 97)** · Confidential computation: **Zama Protocol FHEVM v0.14**.
 
+**Repository:** https://github.com/BROCKUGANDA/veilora · **Live app:** https://veilora.aiazimara.com · **Live mode preview:** https://veilora.aiazimara.com/live
+
 > **Read the honesty contract first.** This repository ships (1) a complete browser-local **sandbox platform** whose cryptography/settlement are explicitly simulated, (2) a **compiled and tested fhEVM contract suite**, (3) a **server API** (SIWE auth, SQLite tenancy, verified-event projection, reorg-aware indexer, webhooks), and (4) a **live-mode frontend** wired to the real Zama SDK and wagmi. The BSC testnet deployment manifest (`veilora/contracts/deployments/bscTestnet.json`) is currently `undeployed`, so `/live` runs as an honest read-only preview until a funded deployer runs the deployment guide. Nothing in this repository fabricates a transaction hash, balance, decryption or deployment address.
 
 ---
@@ -75,7 +77,7 @@ That distinction — **privacy as an operational capability, not just a transact
 | Sandbox cryptography | **Simulated (labeled)** | AES-256-GCM via WebCrypto in `lib/simcrypto.ts`, `SIM_` prefix and `SIMULATION` badges everywhere. Never presented as FHE. |
 | Sandbox settlement & balances | **Simulated (labeled)** | Deterministic `SIM_0x…` references and state machine timers; no fake transaction hashes. |
 | Sandbox auth, trial & billing | **Simulated (labeled)** | Browser localStorage; `SIM_PAY_*` refs; no real Stripe or on-chain payment. |
-| Live demo URL | **Not published in this repo** | Deploy via Docker/Render/Fly with a live RPC + deployed manifest. |
+| Live demo URL | **Published (preview mode)** | https://veilora.aiazimara.com (sandbox platform) and https://veilora.aiazimara.com/live (read-only preview until contracts deploy on BSC testnet). Hosted via a Cloudflare tunnel from the local production build; redeploy with Docker/managed hosting for durability. |
 
 ---
 
