@@ -11,6 +11,15 @@ Built for the **BNB Privacy Hackathon** (Zama Confidential Onchain Finance track
 
 > **Read the honesty contract first.** This repository ships (1) a complete browser-local **sandbox platform** whose cryptography/settlement are explicitly simulated, (2) a **compiled and tested fhEVM contract suite**, (3) a **server API** (SIWE auth, SQLite tenancy, verified-event projection, reorg-aware indexer, webhooks), and (4) a **live-mode frontend** wired to the real Zama SDK and wagmi. The BSC testnet deployment manifest (`veilora/contracts/deployments/bscTestnet.json`) is currently `undeployed`, so `/live` runs as an honest read-only preview until a funded deployer runs the deployment guide. Nothing in this repository fabricates a transaction hash, balance, decryption or deployment address.
 
+## Demo videos
+
+| Video | Length | Watch | Download |
+| --- | --- | --- | --- |
+| **VEILORA — Pitch** | 2:52 | [veilora.aiazimara.com/videos/VEILORA-pitch.mp4](https://veilora.aiazimara.com/videos/VEILORA-pitch.mp4) | [GitHub release](https://github.com/BROCKUGANDA/veilora/releases/download/videos-2026-12-16/VEILORA-pitch.mp4) |
+| **VEILORA — Product demo** | 2:35 | [veilora.aiazimara.com/videos/VEILORA-demo.mp4](https://veilora.aiazimara.com/videos/VEILORA-demo.mp4) | [GitHub release](https://github.com/BROCKUGANDA/veilora/releases/download/videos-2026-12-16/VEILORA-demo.mp4) |
+
+Both are 1920×1080 / 30 fps H.264 + AAC (loudness-normalized to −16 LUFS, true peak −1 dB), rendered with HyperFrames from the real product screens and screen recording in `videos/veilora-pitch` and `videos/veilora-demo` (editable source projects; local Kokoro narration and bundled click/pop SFX, no music bed).
+
 ---
 
 ## Table of contents
