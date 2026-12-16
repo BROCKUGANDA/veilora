@@ -1,0 +1,25 @@
+{
+  "name": "veilora",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VEILORA — Confidential Financial Operations Infrastructure (NOCTURNE design system). Sandbox build: cryptography, chain settlement and balances are explicitly simulated. Production integration targets Zama fhEVM on BNB Smart Chain.",
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3000",
+    "typecheck": "tsc --noEmit",
+    "todo": "node scripts/generate-todo.mjs"
+  },
+  "dependencies": {
+    "framer-motion": "^12.23.0",
+    "next": "^15.4.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.0"
+  }
+}

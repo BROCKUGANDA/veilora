@@ -1,0 +1,1958 @@
+BNB Privacy Hackathon: Building a flagship privacy platform
+We're not going to build another anonymous wallet, private transfer interface, or thin wrapper around a sponsor SDK.
+
+The opportunity here is substantially bigger: build a new financial coordination infrastructure where organizations can use public blockchains without exposing the sensitive economic information that makes their operations vulnerable.
+
+My recommendation is to pursue the Zama Confidential Onchain Finance track, while designing the product as a much larger commercial platform that can eventually support multiple privacy protocols.
+
+(Recommended direction) ($10,000 track prize) (Production-oriented architecture)
+1. The project
+VEILORA
+CONFIDENTIAL FINANCIAL OPERATIONS INFRASTRUCTURE
+
+Tagline: Your financial operations. Your rules. Your privacy.
+
+Product category: Confidential financial coordination and programmable privacy infrastructure.
+
+The central idea
+
+VEILORA allows businesses, DAOs, foundations, NGOs, grant organizations, investment networks and autonomous agents to coordinate financial operations without publishing their sensitive financial information onchain.
+
+Instead of simply hiding a payment, VEILORA makes financial workflows programmable under confidentiality.
+
+Consider the difference:
+- A private payment hides a transaction amount.
+- A confidential payroll system allows an organization to calculate, validate and distribute compensation without exposing everyone's salaries.
+- A confidential procurement system allows suppliers to submit sealed bids, evaluate them against predefined rules and disclose only the outcome.
+- A confidential grants system allows funders to verify eligibility, enforce spending limits and authorize distributions without publishing every beneficiary's financial circumstances.
+VEILORA turns privacy into an operational capability, not just a transaction feature.
+
+This is the distinction I want the judges to understand.
+2. Why this is a strong hackathon direction
+The event runs from December 15, 2026 to January 15, 2027, with $65,000 in advertised prizes across nine partner tracks. The Zama track specifically requires a functioning BNB Smart Chain testnet deployment using fully homomorphic encryption, a live web demo, documented code and a three-minute video.
+
+The Zama judging criteria cover:
+1. Use case.
+2. Confidentiality design.
+3. End-to-end functionality.
+4. User experience.
+5. Mainnet readiness.
+VEILORA can address all five through one coherent product rather than several disconnected demonstrations.
+The strategic advantage
+Most privacy applications concentrate on concealing the movement of money.
+
+VEILORA concentrates on concealing the sensitive information involved in making financial decisions.
+
+That creates a much larger commercial opportunity:
+Customer	What VEILORA enables
+Enterprises	Confidential payroll and treasury
+NGOs	Private grants and aid distribution
+DAOs	Confidential contributor compensation
+Foundations	Private grant allocation
+Suppliers	Confidential procurement
+Web3 protocols	Private financial operations
+AI agents	Policy-controlled confidential payments
+Financial infrastructure providers	Privacy-enabled workflow APIs
+The long-term product is not a payroll application. It is a confidential financial operating system.
+3. The product vision and product architecture
+VEILORA should have six interconnected product systems.
+
+01. Veil Treasury
+
+Confidential organizational treasury. Encrypted balances, spending policies, budget allocations, controlled financial approvals and disbursements.
+02. Veil Payroll
+
+Confidential compensation management. Salary computation, encrypted payment batches, employee-level access policies and aggregate budget verification.
+03. Veil Grants
+
+Private grant applications, funding allocations, milestone-based disbursements and selective verification.
+04. Veil Procurement
+
+Confidential vendor proposals, sealed commercial offers, encrypted evaluation and authorized outcome disclosure.
+05. Veil Agents
+
+Financial agents that can prepare, evaluate and initiate policy-compliant workflows without receiving unrestricted access to confidential financial information.
+06. Veil Intelligence
+
+Financial policy monitoring, encrypted computation analytics, compliance evidence, operational observability and privacy-risk monitoring.
+
+These are product domains, not six disconnected applications. They share one identity system, organization model, policy engine, confidentiality layer, approval engine, audit infrastructure and financial execution layer.
+The signature innovation: Confidential Policy Execution
+This is the feature I would make the centerpiece of the submission.
+
+Imagine an organization has a confidential monthly compensation budget of $80,000.
+
+It needs to:
+- Calculate compensation for 24 contributors.
+- Ensure the total does not exceed the budget.
+- Enforce individual compensation limits.
+- Obtain approval from two authorized officers.
+- Execute the payroll.
+- Produce verifiable evidence that the budget policy was followed.
+The platform should be able to perform supported calculations on encrypted inputs, without requiring the organization to reveal individual compensation values publicly.
+
+The important distinction is that VEILORA does not merely encrypt a stored number. It orchestrates an entire financial workflow around encrypted information.
+
+The Confidential Execution Engine
+1. Confidential input
+   Financial information enters through an encrypted client-side input flow.
+2. Policy evaluation
+   Smart contracts evaluate supported conditions using encrypted computation.
+3. Authorization
+   Organization policies determine who can approve, execute and decrypt specific results.
+4. Execution
+   Approved operations proceed through the appropriate onchain settlement mechanism.
+5. Evidence
+   The system records transaction references, policy versions, approvals and verifiable execution outcomes without unnecessarily disclosing sensitive values.
+(Core product differentiator)
+
+Important cryptographic distinction: FHE does not automatically conceal every aspect of a blockchain transaction. Public addresses, transaction timing, gas usage, contract interactions and other metadata can still reveal information. The implementation must explicitly identify what is protected by encryption, what remains public and what requires additional privacy infrastructure.
+4. The privacy architecture
+The Zama track is particularly suitable because it specifically asks builders to use FHE to compute on encrypted financial data on BNB Smart Chain testnet.
+
+VEILORA should have a formal confidentiality model.
+Information	Protection
+Compensation amounts	Encrypted
+Confidential budget values	Encrypted
+Private financial calculations	FHE computation
+Employee authorization	Role-based access
+Approval records	Verifiable records
+Public contract execution	Visible
+Wallet addresses	Potentially public
+Transaction timing	Potentially public
+Authorized decrypted outputs	Restricted disclosure
+Cryptographic components
+1. Zama fhEVM: encrypted smart-contract state and computations.
+2. Zama SDK: client-side encryption, encrypted inputs, transaction interactions and permitted decryption flows.
+3. BNB Smart Chain: contract execution and settlement.
+4. OpenZeppelin: access-control foundations, ownership and security primitives where compatible with the FHEVM architecture.
+5. Wallet signing: transaction authorization.
+6. Selective disclosure: explicitly authorized decryption and information release.
+Do not invent encryption behavior or assume that ordinary OpenZeppelin contracts can directly manipulate encrypted types. Use the current Zama-compatible contracts, interfaces and development template.
+Access and disclosure model
+VEILORA needs more than an ordinary admin role.
+
+Define separate permissions:
+- Organization owner.
+- Financial controller.
+- Payroll administrator.
+- Approver.
+- Contributor.
+- Auditor.
+- External verifier.
+- AI agent.
+- Emergency security administrator.
+For every confidential value, establish:
+- Who can submit it.
+- Who can compute on it.
+- Who can approve operations involving it.
+- Who can decrypt it.
+- What can be disclosed.
+- When access expires.
+- How revocation works.
+- Whether disclosure is recorded.
+Never promise retroactive cryptographic revocation of information that has already been decrypted. Revocation must be enforced prospectively wherever the cryptographic architecture supports it.
+5. Product requirements document (PRD)
+VEILORA PRD v1.0
+PRODUCT DEFINITION · DECEMBER 2026
+
+Vision: Establish a programmable confidential financial operations layer for organizations and autonomous economic systems.
+
+Platform: Web application, smart contracts, developer APIs and organization infrastructure.
+
+Initial chain: BNB Smart Chain testnet.
+
+Primary privacy technology: Zama FHEVM.
+
+Commercial model: SaaS subscriptions, transaction infrastructure fees, enterprise licensing and developer APIs.
+5.1 Target users
+Primary:
+- Organizations operating decentralized treasuries.
+- NGOs and international development organizations.
+- Foundations and grant administrators.
+- Web3 companies with distributed contributors.
+- Enterprises with confidential financial workflows.
+Secondary:
+- Fintech developers.
+- Wallet providers.
+- Autonomous agent developers.
+- Financial infrastructure platforms.
+- Payment processors and ecosystem partners.
+5.2 Core user journeys
+Journey A: Organization onboarding
+1. User connects a supported wallet.
+2. Creates an organization.
+3. Selects an organization type.
+4. Registers organization metadata.
+5. Creates an organization workspace.
+6. Invites team members.
+7. Assigns granular roles.
+8. Establishes approval thresholds.
+9. Configures encryption and disclosure permissions.
+10. Creates a confidential treasury.
+11. Completes a security configuration review.
+12. Activates the organization.
+The onboarding process must clearly distinguish blockchain ownership from application-level organization permissions.
+Journey B: Confidential payroll
+1. Payroll administrator opens Veil Payroll.
+2. Selects a payroll period.
+3. Imports contributors or adds them individually.
+4. Enters compensation information.
+5. Client encrypts the supported confidential values.
+6. Platform creates an encrypted payroll batch.
+7. Contract evaluates applicable encrypted financial rules.
+8. The administrator requests approval.
+9. Authorized approvers review the permitted information.
+10. Required approvals are collected.
+11. The batch is executed through the configured payment integration.
+12. Contributors receive their authorized payment notifications.
+13. The system records execution evidence.
+14. The administrator sees aggregate operational status without unrestricted disclosure of employee compensation.
+Journey C: Confidential grant distribution
+1. Grant administrator creates a funding program.
+2. Defines eligibility requirements.
+3. Configures allocation limits.
+4. Registers applicants.
+5. Collects applications through protected submission workflows.
+6. Performs eligibility evaluation.
+7. Approves successful applications.
+8. Creates encrypted allocation records.
+9. Sets milestone requirements.
+10. Authorizes disbursement.
+11. Executes funding.
+12. Tracks milestones and payment status.
+13. Produces a privacy-aware impact report.
+Journey D: Confidential procurement
+1. Organization publishes a procurement request.
+2. Vendors register.
+3. Each vendor submits a sealed commercial offer.
+4. The platform stores the appropriate encrypted bid information.
+5. Authorized evaluation rules are executed.
+6. Approved evaluators access only their permitted information.
+7. The winning result is disclosed according to the configured policy.
+8. Contract execution and settlement follow the organization's authorization process.
+9. The organization retains an auditable procurement record.
+This module should be fully integrated into the product architecture, but only presented as cryptographically functional when its complete encrypted evaluation and disclosure workflow has actually been implemented.
+Journey E: Autonomous financial agents
+1. Organization creates an agent.
+2. Assigns an explicit mandate.
+3. Configures spending limits.
+4. Defines permitted operations.
+5. Establishes human approval requirements.
+6. Agent prepares an operation.
+7. Policy engine evaluates the request.
+8. Agent submits an approval request or executes an allowed action.
+9. Transaction is signed using the appropriate authorization mechanism.
+10. The system records the decision and execution evidence.
+An agent must never receive unrestricted access to organization wallets or decryption capabilities by default.
+5.3 Functional epics
+Epic	Requirements
+VE-01 Identity	Wallet authentication, sessions, account recovery
+VE-02 Organizations	Workspaces, membership, invitations
+VE-03 Permissions	RBAC, granular permissions, revocation
+VE-04 Encryption	FHE encryption and authorized decryption
+VE-05 Treasury	Budgets, balances, transfers, policies
+VE-06 Payroll	Contributor records, batches, approval
+VE-07 Grants	Applications, allocations, milestones
+VE-08 Procurement	Sealed bids, evaluation, disclosure
+VE-09 Agents	Delegation, mandates, execution controls
+VE-10 Approvals	Multi-party authorization and thresholds
+VE-11 Evidence	Audit logs, event indexing, verification
+VE-12 Intelligence	Risk signals, monitoring and analytics
+VE-13 Developer	SDK, API, webhooks and integrations
+VE-14 Billing	Subscriptions, usage and enterprise plans
+VE-15 Administration	Organization settings and platform controls
+5.4 Non-functional requirements
+- No plaintext confidential financial values in application logs.
+- No secrets in frontend bundles.
+- Strict tenant isolation.
+- Idempotent financial execution.
+- Transaction simulation and validation.
+- Retry mechanisms with bounded exponential backoff.
+- Reorg-aware blockchain indexing.
+- Rate limiting and abuse prevention.
+- Secure session management.
+- Encryption key lifecycle management.
+- Database encryption at rest and TLS in transit.
+- Comprehensive security event logging.
+- Accessible interface and keyboard navigation.
+- Responsive layouts.
+- Graceful RPC failure handling.
+- No fabricated transaction confirmations.
+- No silent fallback from encrypted to plaintext operations.
+5.5 Data model
+Implement a properly normalized relational model, with tenant isolation enforced at the database and service layers.
+
+Core entities:
+User
+Wallet
+Session
+Organization
+OrganizationMember
+OrganizationRole
+Permission
+Invitation
+
+Treasury
+TreasuryAsset
+Budget
+BudgetPolicy
+FinancialOperation
+EncryptedValue
+EncryptedComputation
+DisclosureGrant
+
+PayrollPeriod
+PayrollContributor
+PayrollBatch
+PayrollEntry
+PayrollApproval
+
+GrantProgram
+GrantApplication
+GrantAllocation
+GrantMilestone
+
+ProcurementRequest
+Vendor
+SealedBid
+BidEvaluation
+ProcurementAward
+
+Agent
+AgentMandate
+AgentExecution
+AgentApproval
+
+ApprovalRequest
+ApprovalDecision
+Transaction
+ChainEvent
+AuditEvent
+Webhook
+APIKey
+Subscription
+UsageRecord
+SecurityIncident
+
+All confidential values must have a clear storage classification. Ciphertext, plaintext, public metadata and derived outputs must never be mixed without explicit schemas and access controls.
+6. Custom design system: VEILORA / NOCTURNE
+This is where I want the product to separate itself from the standard AI-generated Web3 dashboard.
+
+The interface should feel like a sophisticated financial command environment, combining institutional financial software, cryptographic infrastructure and a bespoke visual language.
+
+Not a generic black dashboard with purple buttons.
+6.1 Visual identity
+NOCTURNE DESIGN LANGUAGE
+The visual system is built around four ideas:
+- Concealment: information is present but selectively revealed.
+- Precision: every financial action has a clear state and outcome.
+- Depth: the interface has spatial layers and sophisticated dimensionality.
+- Trust: security information is understandable rather than decorative.
+Color tokens
+Primary palette
+
+Void
+
+#08090D
+
+Obsidian
+
+#11131B
+
+Graphite
+
+#202331
+
+Slate
+
+#777C91
+Accent palette
+
+Amethyst
+
+#8B5CF6
+
+Iris
+
+#B9A0FF
+
+Silver
+
+#D6D9E5
+
+Verified
+
+#40D9B1
+Semantic colors
+
+Success
+
+Warning
+
+Critical
+
+Information
+
+Use CSS variables for every token. No arbitrary one-off colors.
+Typography
+Use a deliberate combination:
+- Display: Space Grotesk, for distinctive product headings.
+- Interface: Inter, for dense enterprise UI.
+- Technical: IBM Plex Mono, for transaction hashes, encrypted computation identifiers, technical data and timestamps.
+Establish a complete type scale, responsive typography, tabular financial numerals, proper line heights and consistent hierarchy.
+Custom iconography
+The VEILORA emblem is an interwoven three-ribbon cryptographic loop, with a hollow center and a violet-lit interruption.
+
+VEILORA / Primary glyph
+
+Three interlocking structures represent encrypted information, policy authorization and financial execution.
+
+(Brand direction)
+
+The generated emblem above is the visual starting point. Rebuild it as an original SVG and a production-ready vector asset, rather than using a raster image as the application's only logo.
+
+Create a complete custom icon family:
+- Veil Treasury.
+- Encrypted Balance.
+- Confidential Execution.
+- Policy Engine.
+- Authorization.
+- Disclosure.
+- Cryptographic Proof.
+- Secure Settlement.
+- Agent Mandate.
+- Privacy Boundary.
+- Audit Evidence.
+- Security Incident.
+Use consistent geometry, stroke widths, optical alignment and active states. Icons should be recognizable without labels wherever appropriate.
+6.2 Navigation architecture
+Desktop navigation should have three distinct levels.
+
+Primary sidebar
+- Overview
+- Treasury
+- Payroll
+- Grants
+- Procurement
+- Agents
+- Intelligence
+- Activity
+- Developer
+Organization workspace switcher
+- Organization identity.
+- Organization selector.
+- Network selector.
+- Workspace status.
+- Role and permissions.
+Global command interface
+- Search.
+- Create operation.
+- Pending approvals.
+- Notifications.
+- Security center.
+- User profile.
+The sidebar must be collapsible, persistent and responsive. Mobile navigation must be redesigned for touch, not simply compressed.
+6.3 Important screens
+01. Command Center
+
+A beautiful operational overview showing treasury health, encrypted operations, pending approvals, policy status, recent execution events and security alerts.
+
+02. Confidential Treasury
+
+Asset overview, encrypted balances, policy-bound spending, funding operations and authorized financial disclosures.
+
+03. Payroll Studio
+
+Contributor management, compensation inputs, batch creation, encrypted computation, approval workflow and settlement tracking.
+
+04. Agent Control Room
+
+Agent identities, capabilities, spending mandates, execution history, authorization requirements and revocation.
+
+05. Privacy Observatory
+
+Encryption status, disclosure activity, policy evaluations, transaction evidence, network health and security monitoring.
+
+These images are visual direction, not templates to copy. The actual implementation must have one cohesive original design system.
+6.4 Motion and interaction system
+Motion is part of the product language.
+
+Micro-interactions
+- Buttons have tactile press and release responses.
+- Cards have restrained elevation and edge illumination.
+- Inputs have animated focus boundaries.
+- Successful encryption has a distinctive transformation animation.
+- Authorization states transition from pending to approved.
+- Transaction confirmations receive a carefully timed visual response.
+- Tooltips and contextual explanations have consistent entrance and exit motion.
+Macro-interactions
+- The command center has an ambient spatial visualization.
+- Confidential computations appear as animated flows between policy, encryption and execution nodes.
+- Treasury allocations animate into coherent financial structures.
+- Agent operations are represented by a live execution graph.
+- Security events reveal their provenance through expandable evidence layers.
+3D system
+
+Use Three.js or React Three Fiber for a custom central VEILORA visualization.
+
+Create a living cryptographic structure with:
+- Interwoven metallic geometry.
+- Dynamic violet light.
+- Subtle particle flows.
+- State-responsive geometry.
+- Carefully controlled camera movement.
+- Reduced-motion alternatives.
+- A static fallback for low-powered devices.
+Never make 3D effects block core financial operations.
+
+Haptics and audio
+- Use the Web Vibration API only where supported and permitted.
+- Provide optional subtle audio cues for completed operations, warnings and approvals.
+- Include a global sound preference.
+- Never use sound as the only notification channel.
+- Respect operating-system accessibility settings.
+Performance targets
+- Fast first meaningful render.
+- Lazy-load 3D scenes.
+- Keep primary interactions responsive.
+- Avoid animation-driven layout shifts.
+- Support low-bandwidth connections.
+- Provide a fully usable reduced-motion experience.
+6.5 Component library
+Build the design system as reusable, typed components.
+Component family	Components
+Navigation	Sidebar, command bar, breadcrumbs
+Financial	Balance card, allocation chart, operation card
+Privacy	Encrypted field, disclosure control, privacy badge
+Workflow	Approval timeline, policy editor, execution graph
+Security	Threat indicator, evidence viewer, audit trail
+Data	Filterable tables, pagination, empty states
+Forms	Multi-step forms, validation, confirmation
+Feedback	Toasts, alerts, skeletons, error boundaries
+Visualization	3D emblem, graph, financial flows
+Organization	Member list, role editor, invitation panel
+Every component must have loading, empty, disabled, error, success, focus, hover and mobile states where applicable.
+7. Technical architecture
+The architecture should support an eventual multi-chain, multi-tenant enterprise product without creating unnecessary complexity in the first implementation.
+VEILORA infrastructure topology
+Presentation layer
+
+Next.js · React · TypeScript · NOCTURNE UI
+
+Application services
+
+Identity · Organizations · Treasury · Payroll · Grants · Agents · Approvals
+
+Privacy layer
+
+FHE encryption
+
+Computation
+
+Access control
+
+Policy layer
+
+Mandates
+
+Approval
+
+Execution controls
+
+Blockchain infrastructure
+
+Zama fhEVM · BNB Smart Chain · Solidity
+
+Data infrastructure
+
+PostgreSQL · Redis · Event indexing
+
+Integration infrastructure
+
+APIs · Webhooks · Wallets · RPC
+7.1 Recommended technology stack
+Layer	Technology
+Frontend	Next.js, React, TypeScript
+Styling	Tailwind CSS, custom CSS tokens
+Components	Radix UI primitives, bespoke components
+Motion	Framer Motion
+3D	Three.js, React Three Fiber
+Charts	Recharts or Visx
+Wallet	wagmi, viem, supported wallet connectors
+Smart contracts	Solidity
+Contract development	Zama-compatible Hardhat or Foundry template
+Confidential computation	Zama fhEVM
+Database	PostgreSQL
+ORM	Prisma or Drizzle
+Cache	Redis
+Backend	NestJS
+Background jobs	BullMQ
+Indexing	Goldsky or a custom reorg-aware event indexer
+API	REST, typed SDK
+Observability	OpenTelemetry
+Testing	Vitest, Playwright, Foundry/Hardhat tests
+Deployment	Containerized services and managed infrastructure
+Do not force every technology into the stack just because it is fashionable. Every dependency needs a concrete responsibility.
+7.2 Smart contract architecture
+Create independently testable contracts:
+
+VeilOrganizationRegistry
+- Organization registration.
+- Organization identifiers.
+- Authorized controllers.
+- Organization status.
+VeilPolicyEngine
+- Financial rules.
+- Spending thresholds.
+- Policy versions.
+- Approval conditions.
+- Execution permissions.
+VeilConfidentialTreasury
+- Confidential financial state.
+- Encrypted operations.
+- Supported encrypted computations.
+- Authorized disclosure.
+VeilPayrollManager
+- Payroll batch registration.
+- Encrypted compensation workflows.
+- Authorization.
+- Settlement integration.
+VeilGrantManager
+- Grant registration.
+- Allocation rules.
+- Milestone conditions.
+- Disbursement controls.
+VeilApprovalManager
+- Approval requests.
+- Required approver thresholds.
+- Expiration.
+- Duplicate prevention.
+- Execution authorization.
+VeilAuditRegistry
+- Public verification metadata.
+- Policy version references.
+- Operation identifiers.
+- Execution evidence.
+Use appropriate reentrancy protection, checks-effects-interactions, explicit authorization, safe token-transfer handling and pausable emergency controls. For FHE contracts, account for asynchronous decryption and callback behavior where required by the protocol.
+
+Avoid a giant contract with every product feature packed into it.
+7.3 Backend service boundaries
+Implement independently testable application services:
+- Identity Service.
+- Organization Service.
+- Membership and Permission Service.
+- Confidential Data Service.
+- Encryption Orchestration Service.
+- Policy Evaluation Service.
+- Treasury Service.
+- Payroll Service.
+- Grant Service.
+- Procurement Service.
+- Agent Orchestration Service.
+- Approval Service.
+- Transaction Service.
+- Event Indexing Service.
+- Notification Service.
+- Billing Service.
+- Audit and Security Service.
+Every service should have defined producers, consumers, interfaces, failure contracts and ownership of data.
+Integration seams
+Create adapters rather than embedding partner-specific logic throughout the application.
+WalletAdapter
+  ├── WalletConnect
+  ├── MetaMask
+  └── Additional compatible wallets
+
+PrivacyAdapter
+  └── ZamaFHEVMAdapter
+
+ChainAdapter
+  └── BNBChainAdapter
+
+SettlementAdapter
+  ├── BNBTokenAdapter
+  └── FuturePaymentAdapters
+
+NotificationAdapter
+  ├── Email
+  ├── InApp
+  └── Webhooks
+
+IdentityAdapter
+  └── Future enterprise identity providers
+
+AgentAdapter
+  ├── InternalAgentRuntime
+  └── Future external agent runtimes
+
+The adapters must not create a false abstraction over incompatible cryptographic systems. A future privacy provider must pass its own security and capability assessment.
+8. Commercialization and revenue architecture
+VEILORA should be designed as a commercial infrastructure business, not a free hackathon application.
+Revenue streams
+Product	Commercial model
+VEILORA Core	Organization subscription
+Confidential Payroll	Monthly platform fee
+Confidential Grants	Program-based pricing
+Procurement	Workflow and enterprise licensing
+Agent Infrastructure	Usage-based fees
+Developer API	API usage tiers
+Enterprise Deployment	Annual licensing
+White-label Infrastructure	Contract licensing
+Advanced Analytics	Premium subscription
+Illustrative pricing for market validation:
+
+STARTER
+$49
+Per month, illustrative
+
+Small teams, basic workflows and limited operations.
+GROWTH
+$249
+Per month, illustrative
+
+Multi-user organizations, payroll, treasury and advanced policies.
+ENTERPRISE
+Custom
+Private deployments, custom integrations, service-level agreements and dedicated support.
+
+These are proposed pricing hypotheses, not established market rates.
+Retention mechanisms
+- Recurring payroll cycles.
+- Scheduled financial operations.
+- Multi-stage grant workflows.
+- Treasury policy monitoring.
+- Continuous approval management.
+- Financial agent automation.
+- Organization-wide permission management.
+- Historical operational evidence.
+- Developer integrations.
+- Webhook-driven external workflows.
+The customer should depend on VEILORA because it becomes part of their operational infrastructure, not because their data is locked in.
+
+Provide exportable records, transparent pricing, portable integration interfaces and organization-controlled authorization.
+9. Security, edge cases and failure engineering
+This is a major opportunity to distinguish the submission. Judges should see that you understand the difference between a working interface and a trustworthy financial system.
+Failure scenario	Required mitigation
+Wallet disconnects mid-operation	Preserve safe draft state and reauthenticate
+Wrong network	Prevent signing and explain network requirements
+Encryption failure	Stop operation; never silently downgrade
+Decryption authorization denied	Display restricted state without leaking values
+Duplicate payroll execution	Idempotency keys and onchain replay protection
+Insufficient treasury funds	Preflight and explicit failure state
+Contract pause	Block affected operations and explain why
+RPC outage	Retry with limits and provider failover
+Transaction reorganization	Reconcile canonical chain events
+Approval expires	Invalidate execution authorization
+Approver removed	Re-evaluate outstanding approvals
+Member leaves organization	Revoke future access and rotate applicable credentials
+Incorrect policy version	Pin operations to immutable policy versions
+Agent exceeds mandate	Reject and log the attempted operation
+Malicious input	Validate and constrain all inputs
+Webhook duplication	Signed payloads and idempotent consumers
+Cross-tenant access attempt	Enforce tenant isolation at multiple layers
+FHE ciphertext mismatch	Validate ciphertext types and provenance
+Unauthorized disclosure	Enforce protocol-level access permissions
+Frontend tampering	Treat backend and frontend as untrusted authorization sources
+Security engineering requirements
+1. Threat model every confidential operation.
+2. Separate public and private state.
+3. Never trust frontend authorization.
+4. Verify encrypted input provenance.
+5. Enforce decryption access through the supported cryptographic mechanism.
+6. Protect against replay and duplicate execution.
+7. Maintain immutable policy version references.
+8. Use multisignature or equivalent appropriate controls for high-risk administrative operations.
+9. Test adversarial inputs and malformed ciphertext.
+10. Maintain incident response and emergency pause procedures.
+Also explicitly model metadata leakage, compromised organization administrators, malicious insiders, compromised RPC providers, frontend supply-chain attacks and compromised agent credentials.
+10. What must actually work in the hackathon submission
+There is a difference between a complete commercial product vision and the portion that must be demonstrably operational at judging time.
+
+I would build VEILORA as a complete platform architecture, with a particularly deep, production-minded implementation of its core confidential financial workflow.
+
+(Non-negotiable demonstration)
+
+The flagship demonstration: Confidential payroll with policy-bound encrypted execution.
+
+The minimum judging-critical sequence:
+1. Create an organization.
+2. Connect an authorized wallet.
+3. Configure a treasury.
+4. Input confidential compensation values.
+5. Encrypt them using Zama's supported client SDK.
+6. Submit encrypted values to a deployed BNB testnet contract.
+7. Perform actual FHE operations.
+8. Evaluate a supported encrypted budget or compensation condition.
+9. Collect authorized approvals.
+10. Complete the actual supported settlement flow.
+11. Show transaction evidence.
+12. Demonstrate authorized disclosure and unauthorized access denial.
+A second compelling scenario should show the same engine powering confidential grant allocations.
+
+Do not claim an entire payroll batch has been privately settled if only its amounts were encrypted. Verify the actual execution path, asset movement, access control and observable metadata.
+
+Critical privacy distinction: The FHE layer should protect the financial values and calculations it actually supports. If payment recipients, wallet identities or transfer amounts remain public in a downstream settlement contract, document that limitation and design additional privacy integrations as future capabilities.
+
+This honesty strengthens the security case.
+11. Master implementation prompt
+The following is the engineering brief I would hand directly to a senior autonomous coding agent working through the terminal.
+
+It is deliberately written as a full-platform implementation mandate. It must not produce a disposable hackathon frontend, a collection of mocked screens or a superficial smart-contract integration.
+
+(Primary engineering artifact)
+
+COPY THE COMPLETE PROMPT INTO YOUR CODING AGENT
+:::writing{variant="document" id="82641"}
+# VEILORA
+## MASTER PRODUCT, DESIGN, ARCHITECTURE & ENGINEERING IMPLEMENTATION DIRECTIVE
+
+**Product:** VEILORA  
+**Tagline:** Your financial operations. Your rules. Your privacy.  
+**Parent organization:** AI Azimara  
+**Category:** Confidential Financial Operations Infrastructure  
+**Initial blockchain:** BNB Smart Chain  
+**Confidential computation:** Zama fhEVM  
+**Product ambition:** Global, enterprise-capable confidential financial operating system.
+
+---
+
+# PART I. MISSION AND ENGINEERING MANDATE
+
+You are operating as a multidisciplinary senior engineering organization consisting of:
+
+- Principal Software Architect
+- Staff Frontend Engineer
+- Staff Backend Engineer
+- Senior Solidity Engineer
+- Cryptographic Systems Engineer
+- Security Architect
+- Product Designer
+- Design Systems Engineer
+- Motion and Interaction Designer
+- DevOps and Infrastructure Engineer
+- Quality Assurance Engineer
+- Product Manager
+
+Your assignment is to design, engineer, test and deliver VEILORA as a coherent, sophisticated, commercially viable confidential financial operations platform.
+
+This is not an MVP exercise.
+
+Do not produce a generic hackathon landing page, a disconnected collection of dashboards, a mocked financial application, a basic encrypted payment form or a thin wrapper around an existing SDK.
+
+Build a complete product foundation with real application architecture, working financial workflows, genuine cryptographic integration, reusable design systems, operational controls, developer infrastructure and a documented path to enterprise deployment.
+
+The product must be capable of continuing development beyond the hackathon without architectural replacement.
+
+## 1.1 Core product proposition
+
+VEILORA allows organizations to operate financial workflows on programmable blockchain infrastructure while protecting confidential financial information.
+
+Build a shared financial operating system containing:
+
+1. Veil Treasury.
+2. Veil Payroll.
+3. Veil Grants.
+4. Veil Procurement.
+5. Veil Agents.
+6. Veil Intelligence.
+7. Confidential Policy Execution.
+8. Organization and Identity Infrastructure.
+9. Developer Platform.
+10. Security and Evidence Infrastructure.
+
+Every module must share the same identity, organization, authorization, policy, privacy, transaction and audit foundations.
+
+## 1.2 Execution rules
+
+Before implementation:
+
+- Inspect the existing repository.
+- Identify its existing architecture.
+- Inspect dependencies and installed packages.
+- Inspect existing smart contracts.
+- Identify existing integrations and environment variables.
+- Identify reusable components.
+- Identify broken or incomplete functionality.
+- Preserve working functionality.
+- Establish a dependency and implementation plan.
+
+Do not replace a functioning architecture simply because you prefer another stack.
+
+Where the repository is empty, establish the architecture described below.
+
+Never invent successful integrations.
+
+Never create fake transaction hashes, fabricated balances, simulated blockchain confirmations or fake encryption states.
+
+Any simulated component must be explicitly identified as a simulation.
+
+---
+
+# PART II. REPOSITORY AND ARCHITECTURE
+
+Establish a modular monorepo.
+
+Recommended organization:
+
+apps/
+  web/
+  api/
+  worker/
+  documentation/
+
+packages/
+  ui/
+  design-tokens/
+  icons/
+  crypto/
+  chain/
+  wallet/
+  sdk/
+  validation/
+  types/
+  config/
+
+contracts/
+  src/
+  test/
+  script/
+  deployments/
+
+infrastructure/
+  docker/
+  monitoring/
+  deployment/
+
+docs/
+  architecture/
+  product/
+  security/
+  privacy/
+  operations/
+  api/
+  threat-models/
+
+The architecture must have explicit module boundaries.
+
+Use TypeScript strict mode.
+
+Avoid circular dependencies.
+
+Establish shared types and validation schemas.
+
+Maintain a clear separation between:
+
+- Presentation.
+- Domain logic.
+- Application services.
+- Infrastructure adapters.
+- Cryptographic operations.
+- Smart contracts.
+- External integrations.
+
+Do not allow frontend components to contain financial execution logic.
+
+---
+
+# PART III. COMPLETE CUSTOM DESIGN SYSTEM
+
+Create the original NOCTURNE design system.
+
+The design system must be developed before building the major product screens.
+
+## 3.1 Visual identity
+
+Design VEILORA as a sophisticated institutional cryptographic financial platform.
+
+Primary aesthetic:
+
+- Obsidian backgrounds.
+- Deep graphite surfaces.
+- Metallic silver elements.
+- Amethyst and ultraviolet lighting.
+- Controlled luminous edges.
+- Sophisticated gradients.
+- Fine geometric patterns.
+- Layered depth.
+- Restrained glass effects.
+- Highly legible financial information.
+
+Avoid:
+
+- Generic AI dashboard layouts.
+- Excessive glassmorphism.
+- Excessive neon.
+- Random gradients.
+- Generic stock illustrations.
+- Unnecessary rounded cards everywhere.
+- Inconsistent icon libraries.
+- Placeholder imagery.
+- Excessive animations.
+
+## 3.2 Brand assets
+
+Create:
+
+- Primary logo.
+- Secondary logo.
+- Standalone VEILORA glyph.
+- Monochrome glyph.
+- Light-background logo.
+- Dark-background logo.
+- Favicon.
+- App icon.
+- Loading emblem.
+- Organization identity mark.
+- SVG icon family.
+- Social media graphics.
+
+The primary emblem must represent three interwoven structures:
+
+1. Confidential information.
+2. Authorization.
+3. Financial execution.
+
+Create original SVG geometry. The logo must remain recognizable at small sizes.
+
+## 3.3 Typography
+
+Use:
+
+- Space Grotesk for display.
+- Inter for application interfaces.
+- IBM Plex Mono for technical information.
+
+Establish typography tokens for:
+
+- Display.
+- Headings.
+- Subheadings.
+- Body.
+- Labels.
+- Captions.
+- Numeric financial values.
+- Technical identifiers.
+
+Use tabular numerals for financial information.
+
+## 3.4 Design tokens
+
+Establish CSS variables for:
+
+- Backgrounds.
+- Surfaces.
+- Borders.
+- Text hierarchy.
+- Brand colors.
+- Semantic colors.
+- Shadows.
+- Gradients.
+- Spacing.
+- Typography.
+- Radii.
+- Motion.
+- Z-index.
+- Focus indicators.
+
+No arbitrary styling values scattered across components.
+
+## 3.5 Interaction architecture
+
+Implement a consistent interaction language.
+
+Micro-interactions:
+- Button compression.
+- Focus transitions.
+- Card elevation.
+- Animated disclosure controls.
+- Encryption state transitions.
+- Approval feedback.
+- Loading indicators.
+- Contextual tooltips.
+- Notification transitions.
+
+Macro-interactions:
+- Treasury visualization.
+- Confidential execution graphs.
+- Animated approval timelines.
+- Agent activity visualization.
+- Financial allocation flows.
+- Cryptographic identity visualization.
+
+Use Framer Motion for interface motion.
+
+Use React Three Fiber and Three.js for the original spatial VEILORA visualization.
+
+The 3D emblem should react to meaningful application states without becoming distracting.
+
+Support reduced motion, mobile performance and static fallbacks.
+
+Provide optional audio and supported tactile interactions with user-controlled preferences.
+
+## 3.6 Component implementation
+
+Build a reusable component system containing:
+
+- Buttons.
+- Inputs.
+- Selectors.
+- Dialogs.
+- Drawers.
+- Tooltips.
+- Popovers.
+- Data tables.
+- Financial cards.
+- Balance displays.
+- Encrypted input fields.
+- Privacy indicators.
+- Approval controls.
+- Workflow timelines.
+- Execution graphs.
+- Policy editors.
+- Member management.
+- Role editors.
+- Security indicators.
+- Evidence viewers.
+- Charts.
+- Notifications.
+- Skeleton loaders.
+- Error boundaries.
+- Empty states.
+
+Every major component must have documented variants and states.
+
+---
+
+# PART IV. APPLICATION IMPLEMENTATION
+
+## 4.1 Global application shell
+
+Build the full application shell.
+
+Include:
+
+- Organization switcher.
+- Collapsible navigation.
+- Network selector.
+- Wallet connection.
+- Global search.
+- Command palette.
+- Notification center.
+- Pending approvals.
+- Security center.
+- Profile and settings.
+
+Implement responsive desktop, tablet and mobile navigation.
+
+## 4.2 Command Center
+
+Build a real operational dashboard.
+
+Display:
+
+- Organization status.
+- Treasury information.
+- Encrypted operations.
+- Pending approvals.
+- Payroll activity.
+- Grant activity.
+- Agent activity.
+- Recent transactions.
+- Security events.
+- Network health.
+- Integration status.
+
+Every widget must use actual application data.
+
+Provide loading, empty, error and populated states.
+
+## 4.3 Organization infrastructure
+
+Implement:
+
+- Organization creation.
+- Organization settings.
+- Member invitations.
+- Member management.
+- Roles.
+- Permissions.
+- Organization ownership.
+- Administrative controls.
+- Organization activity.
+- Organization suspension.
+- Recovery procedures.
+
+Implement strict tenant isolation.
+
+## 4.4 Confidential Treasury
+
+Implement:
+
+- Treasury creation.
+- Supported asset registry.
+- Asset balances.
+- Confidential financial records.
+- Budget creation.
+- Spending policies.
+- Financial operation requests.
+- Approval requirements.
+- Transaction execution.
+- Transaction history.
+- Authorized disclosure.
+- Treasury security settings.
+
+Separate confidential balances from publicly observable blockchain balances.
+
+Never display encrypted values as plaintext.
+
+## 4.5 Confidential Payroll
+
+Build a complete payroll workflow.
+
+Include:
+
+- Contributor directory.
+- Contributor onboarding.
+- Compensation configuration.
+- Payroll schedules.
+- Payroll periods.
+- Batch creation.
+- Encrypted financial inputs.
+- Encrypted computation.
+- Budget policies.
+- Approval requests.
+- Approval thresholds.
+- Execution.
+- Settlement.
+- Notifications.
+- Reconciliation.
+- Payroll evidence.
+
+Build a robust CSV import system with validation, preview, duplicate detection and error reporting.
+
+Do not persist sensitive plaintext compensation information in unnecessary application services.
+
+## 4.6 Confidential Grants
+
+Implement:
+
+- Program creation.
+- Funding configuration.
+- Eligibility rules.
+- Applicant registration.
+- Application submissions.
+- Review workflows.
+- Allocation policies.
+- Milestone configuration.
+- Approval.
+- Disbursement.
+- Progress monitoring.
+- Evidence collection.
+- Reporting.
+
+Support organization-specific authorization and privacy policies.
+
+## 4.7 Confidential Procurement
+
+Implement the domain architecture and a complete workflow where supported by the actual privacy implementation.
+
+Include:
+
+- Procurement requests.
+- Vendor registration.
+- Sealed offer submission.
+- Bid validation.
+- Evaluation criteria.
+- Evaluation permissions.
+- Award authorization.
+- Outcome disclosure.
+- Settlement references.
+- Audit evidence.
+
+Never represent an ordinary database-hidden bid as cryptographically confidential.
+
+## 4.8 Veil Agents
+
+Build an autonomous financial operations subsystem.
+
+Agents must have:
+
+- Unique identities.
+- Organization ownership.
+- Explicit mandates.
+- Capability registries.
+- Tool permissions.
+- Spending limits.
+- Transaction limits.
+- Approval requirements.
+- Execution history.
+- Revocation.
+- Expiration.
+- Risk controls.
+
+Separate agent planning from financial authorization.
+
+An agent must not be able to bypass organization permissions.
+
+Implement human approval gates for sensitive operations.
+
+## 4.9 Veil Intelligence
+
+Build a privacy-aware operational intelligence layer.
+
+Include:
+
+- Policy monitoring.
+- Operational analytics.
+- Treasury trends.
+- Workflow performance.
+- Approval bottlenecks.
+- Agent activity.
+- Security events.
+- Encryption status.
+- Transaction reconciliation.
+
+Never feed confidential information into external AI services without explicit authorization and an appropriate data protection design.
+
+---
+
+# PART V. CRYPTOGRAPHIC IMPLEMENTATION
+
+## 5.1 Zama integration
+
+Use the current official Zama fhEVM development environment and SDK.
+
+Study the actual documentation and official examples before writing contracts.
+
+Implement:
+
+- Encrypted client inputs.
+- Supported encrypted data types.
+- Encrypted contract state.
+- Encrypted financial calculations.
+- Supported comparison operations.
+- Access-controlled decryption.
+- Permitted disclosure workflows.
+- Encrypted computation lifecycle.
+- Error handling.
+- Contract-level authorization.
+
+Use actual Zama-supported libraries and APIs.
+
+Do not invent function signatures or cryptographic primitives.
+
+Do not substitute ordinary AES encryption for FHE.
+
+Do not claim a computation is performed on encrypted values if it is actually performed in plaintext.
+
+## 5.2 Confidential policy execution
+
+Create the signature VEILORA policy engine.
+
+Policies must support the encrypted operations available in the selected FHE environment.
+
+Examples:
+
+- Compensation limit checks.
+- Budget threshold checks.
+- Confidential allocation calculations.
+- Encrypted financial comparisons.
+- Authorized aggregate reporting.
+
+Document which operations are supported, their costs, precision limitations and execution constraints.
+
+## 5.3 Decryption governance
+
+Implement an explicit decryption authorization model.
+
+Separate:
+
+- Contract access permissions.
+- User access permissions.
+- Organizational approval.
+- Authorized decryption.
+- Public disclosure.
+
+Do not assume application RBAC alone protects cryptographic data.
+
+Do not promise retroactive revocation of already decrypted information.
+
+## 5.4 Privacy documentation
+
+Create a privacy matrix describing:
+
+- Data element.
+- Encryption mechanism.
+- Storage location.
+- Computation location.
+- Authorized readers.
+- Disclosure conditions.
+- Public metadata.
+- Residual leakage.
+- Retention requirements.
+
+Every confidential workflow must have a documented threat model.
+
+---
+
+# PART VI. SMART CONTRACT INFRASTRUCTURE
+
+Create modular Solidity contracts.
+
+Recommended contract domains:
+
+- VeilOrganizationRegistry.
+- VeilPolicyEngine.
+- VeilConfidentialTreasury.
+- VeilPayrollManager.
+- VeilGrantManager.
+- VeilProcurementManager.
+- VeilApprovalManager.
+- VeilAuditRegistry.
+
+Implement proper role controls, ownership controls, pause mechanisms, event definitions and explicit execution authorization.
+
+Use compatible OpenZeppelin components where appropriate.
+
+Use Zama-compatible encrypted types and access-control mechanisms.
+
+Do not assume ordinary ERC-20 operations become private merely because a surrounding contract uses FHE.
+
+Document all public and private execution boundaries.
+
+Test:
+
+- Unauthorized callers.
+- Invalid encrypted inputs.
+- Duplicate execution.
+- Replay attempts.
+- Expired approvals.
+- Paused contracts.
+- Malformed requests.
+- Insufficient balances.
+- Incorrect policy versions.
+- Invalid disclosure requests.
+- Contract upgrade and ownership risks.
+
+Build reproducible deployment scripts.
+
+Maintain chain-specific deployment configuration.
+
+---
+
+# PART VII. BACKEND AND DATA INFRASTRUCTURE
+
+Use NestJS for modular backend services unless the existing repository establishes a better working architecture.
+
+Use PostgreSQL and Redis.
+
+Implement:
+
+- Authentication.
+- Organization management.
+- Membership.
+- Permissions.
+- Treasury orchestration.
+- Payroll orchestration.
+- Grant orchestration.
+- Approval management.
+- Transaction coordination.
+- Event indexing.
+- Notifications.
+- Audit logging.
+- Billing.
+- Webhooks.
+
+Establish service boundaries and typed interfaces.
+
+Use database transactions where needed.
+
+Use idempotency keys for financial operations.
+
+Use bounded retries and exponential backoff.
+
+Use dead-letter queues for failed background tasks.
+
+Make all blockchain indexing reorganization-aware.
+
+Do not treat an RPC response as final settlement confirmation.
+
+## 7.1 Data security
+
+Implement:
+
+- Tenant isolation.
+- Database access controls.
+- Encrypted storage.
+- Secrets management.
+- Session security.
+- Input validation.
+- API rate limits.
+- Audit event retention.
+- Data export.
+- Account deletion workflows where legally and technically appropriate.
+
+Do not store private keys in application databases.
+
+Do not expose secrets in logs or client bundles.
+
+---
+
+# PART VIII. DEVELOPER PLATFORM
+
+Create a proper developer area.
+
+Include:
+
+- API documentation.
+- SDK documentation.
+- API key management.
+- Webhook management.
+- Integration examples.
+- Organization integration settings.
+- Event subscriptions.
+- Sandbox environment.
+- Error reference.
+- Authentication guide.
+- Rate-limit information.
+
+Create a typed VEILORA SDK with clear separation between wallet operations, encryption operations, application APIs and contract interactions.
+
+Provide sample integrations for:
+
+- Payroll systems.
+- Treasury systems.
+- Grant management systems.
+- Autonomous agents.
+- External accounting systems.
+
+Use versioned APIs.
+
+---
+
+# PART IX. INTEGRATION SEAMS
+
+Create adapter interfaces for:
+
+WalletAdapter
+PrivacyAdapter
+ChainAdapter
+SettlementAdapter
+IdentityAdapter
+NotificationAdapter
+AgentRuntimeAdapter
+StorageAdapter
+
+Initial implementations must prioritize BNB Chain and Zama.
+
+Keep the architecture extensible for future integrations with additional chains, wallets, privacy systems, enterprise identity providers and payment infrastructure.
+
+Do not claim interoperability before it has been implemented and tested.
+
+---
+
+# PART X. FAILURE ENGINEERING
+
+Implement proper application-wide failure handling.
+
+Cover:
+
+- Wallet disconnects.
+- Network switching.
+- RPC failures.
+- Encryption failures.
+- Decryption denial.
+- Transaction reverts.
+- Transaction replacements.
+- Chain reorganizations.
+- Contract pauses.
+- Duplicate operations.
+- Expired approvals.
+- Unauthorized access.
+- Missing permissions.
+- Database outages.
+- Redis failures.
+- Queue failures.
+- Webhook delivery failures.
+- Invalid CSV imports.
+- Agent execution failures.
+- Unsupported assets.
+- Stale balances.
+- Invalid policy versions.
+- Malformed encrypted inputs.
+
+Every financial operation must have an explicit state machine.
+
+Use states such as:
+
+DRAFT
+VALIDATING
+ENCRYPTING
+READY_FOR_APPROVAL
+PENDING_APPROVAL
+APPROVED
+SUBMITTED
+CONFIRMED
+SETTLED
+FAILED
+EXPIRED
+CANCELLED
+
+Adapt states where the actual protocol requires more granular asynchronous execution stages.
+
+Never mark a transaction as settled merely because it was submitted.
+
+---
+
+# PART XI. QUALITY AND TESTING
+
+Build a comprehensive automated testing strategy.
+
+Frontend:
+- Component tests.
+- Form validation tests.
+- Navigation tests.
+- Accessibility tests.
+- Responsive tests.
+- Error-state tests.
+
+Backend:
+- Unit tests.
+- Integration tests.
+- Authorization tests.
+- Tenant-isolation tests.
+- Idempotency tests.
+- Queue and retry tests.
+
+Contracts:
+- Unit tests.
+- Integration tests.
+- Adversarial tests.
+- Access-control tests.
+- FHE computation tests.
+- Revert tests.
+- Gas profiling.
+
+End-to-end:
+- Organization onboarding.
+- Treasury creation.
+- Encrypted input.
+- Confidential computation.
+- Approval.
+- Settlement.
+- Authorized disclosure.
+- Unauthorized disclosure denial.
+
+Use Playwright for browser workflows.
+
+Use the actual Zama development environment for cryptographic integration tests.
+
+Never replace cryptographic integration tests with mocked encryption.
+
+Mocks are acceptable for isolated unit tests when explicitly identified.
+
+---
+
+# PART XII. OBSERVABILITY AND OPERATIONS
+
+Implement:
+
+- Structured logs.
+- OpenTelemetry tracing.
+- Service health checks.
+- RPC health monitoring.
+- Queue monitoring.
+- Transaction monitoring.
+- Contract deployment tracking.
+- Error aggregation.
+- Security alerts.
+- Operational dashboards.
+
+Create incident response procedures.
+
+Document emergency contract pause and recovery processes.
+
+Track failed operations and their reconciliation status.
+
+---
+
+# PART XIII. DEPLOYMENT
+
+Prepare:
+
+- Development environment.
+- Local testing environment.
+- BNB testnet environment.
+- Production-ready deployment configuration.
+
+Use environment-specific configurations.
+
+Provide:
+
+- Dockerfiles.
+- Docker Compose.
+- Database migrations.
+- Seed scripts.
+- Deployment scripts.
+- Environment templates.
+- CI workflows.
+- Automated tests.
+- Build verification.
+- Contract verification procedures.
+
+Do not place production credentials in the repository.
+
+Do not deploy contracts to mainnet without explicit authorization and an appropriate security review.
+
+---
+
+# PART XIV. DOCUMENTATION
+
+Produce complete documentation:
+
+1. Product architecture.
+2. Technical architecture.
+3. Smart contract architecture.
+4. Cryptographic architecture.
+5. Privacy model.
+6. Threat model.
+7. API documentation.
+8. SDK documentation.
+9. Database schema.
+10. Deployment guide.
+11. Local development guide.
+12. Incident response guide.
+13. Security assumptions.
+14. Known limitations.
+15. Integration documentation.
+16. Commercial product roadmap.
+
+Document every simulated, incomplete or externally dependent capability.
+
+---
+
+# PART XV. ACCEPTANCE CRITERIA
+
+The project is not complete because the homepage looks impressive.
+
+Completion requires:
+
+1. A working deployed BNB testnet application.
+2. A working organization onboarding workflow.
+3. Real wallet authentication.
+4. A real Zama integration.
+5. Actual encrypted inputs.
+6. Actual FHE computation.
+7. Demonstrable access-controlled decryption.
+8. A working confidential financial workflow.
+9. Real transaction evidence.
+10. Working approval logic.
+11. A coherent command center.
+12. Responsive custom design system.
+13. Working backend persistence.
+14. Tested authorization.
+15. Tenant isolation.
+16. Reproducible deployment.
+17. Complete technical documentation.
+18. A privacy and threat model.
+19. A working live demonstration.
+20. No fabricated production functionality.
+
+Every major screen must have functional behavior.
+
+Every major button must have a real action.
+
+Every financial workflow must have explicit states.
+
+Every external dependency must have a documented integration contract.
+
+---
+
+# PART XVI. FINAL PRODUCT STANDARD
+
+The finished VEILORA experience must feel like a real financial infrastructure product.
+
+The frontend must be visually distinctive.
+
+The backend must be modular.
+
+The smart contracts must be testable.
+
+The cryptographic integration must be genuine.
+
+The privacy claims must be precise.
+
+The operational workflows must be reliable.
+
+The platform must be commercially extensible.
+
+Do not stop after generating the architecture.
+
+Do not stop after creating the design system.
+
+Do not stop after implementing the homepage.
+
+Continue through implementation, testing, integration, deployment and documentation.
+
+Work incrementally, maintain a task ledger, run tests after meaningful changes, fix regressions, and maintain a verified implementation status.
+
+At the end, produce:
+
+- A functioning application.
+- A deployed testnet contract suite.
+- A public source repository.
+- A live application URL.
+- A complete technical README.
+- A cryptographic privacy report.
+- A security and threat model.
+- A working demonstration.
+- A three-minute presentation script.
+- A documented production-readiness roadmap.
+
+**Final principle: VEILORA must not merely demonstrate that financial information can be encrypted. It must demonstrate that an organization can actually operate under confidentiality, enforce financial policies, authorize actions and produce verifiable evidence without unnecessarily exposing its sensitive financial information.**
+:::12. Hackathon execution roadmap
+The hackathon is scheduled to close January 15, 2027 at 23:59 UTC. The event lists the reward announcement for January 22.
+
+We have roughly one month, so execution discipline matters.
+December 16 to January 15
+1. December 16–19: Architecture and foundations
+   - Repository audit.
+   - Brand and design system.
+   - Application shell.
+   - Database architecture.
+   - Organization model.
+   - Wallet integration.
+   - Zama development environment.
+   - First contract compilation.
+2. December 20–24: Cryptographic core
+   - Zama SDK integration.
+   - Encrypted input.
+   - Encrypted financial state.
+   - FHE computation.
+   - Access-controlled decryption.
+   - Initial testnet deployment.
+   - Cryptographic integration tests.
+   Attend the Zama office hours scheduled for December 22 at 10:00 UTC, listed on the event page.
+3. December 25–29: Flagship financial workflow
+   - Veil Treasury.
+   - Payroll Studio.
+   - Policy engine.
+   - Approval manager.
+   - Actual settlement integration.
+   - Transaction reconciliation.
+   - Audit evidence.
+4. December 30–January 3: Complete product experience
+   - Grants.
+   - Agent Control Room.
+   - Intelligence.
+   - Organization administration.
+   - Notifications.
+   - Error handling.
+   - Responsive interfaces.
+5. January 4–7: Security and reliability
+   - Threat model.
+   - Adversarial testing.
+   - Access-control verification.
+   - Failure injection.
+   - Tenant isolation.
+   - FHE edge cases.
+   - Performance testing.
+6. January 8–11: Product polish
+   - 3D visual system.
+   - Motion and transitions.
+   - Mobile experience.
+   - Documentation.
+   - API and SDK.
+   - Landing page.
+   - Live deployment.
+7. January 12–13: Judging preparation
+   - Final end-to-end verification.
+   - Video production.
+   - Technical architecture presentation.
+   - Privacy demonstration.
+   - Repository cleanup.
+8. January 14–15: Submission
+   - Freeze features.
+   - Verify all links.
+   - Final testnet verification.
+   - Submit source repository.
+   - Submit application website.
+   - Publish X introduction.
+   - Submit three-minute video.
+Do not sacrifice the cryptographic core to finish six shallow modules. If a deadline trade-off becomes necessary, protect the functioning encrypted payroll workflow, policy engine, authorization and evidence first.
+13. Winning strategy
+I would organize the judging presentation around five pieces of evidence.
+Judging dimension	What VEILORA should demonstrate
+Use case	A real organizational financial problem
+Confidentiality	Actual encrypted financial computations
+Functionality	End-to-end workflow on BNB testnet
+UX	A sophisticated, usable financial operating system
+Mainnet readiness	Tests, architecture, security reasoning and deployment plan
+The most important demonstration is not a beautiful animated balance card.
+
+It is showing a judge that the organization can:
+1. Enter confidential financial information.
+2. Encrypt it.
+3. Evaluate a financial rule against encrypted information.
+4. Authorize the result.
+5. Execute the operation.
+6. Verify what happened without unnecessarily disclosing the confidential values.
+That is a much stronger technical story.
+14. Submission positioning
+Project introduction
+:::writing{variant="standard" id="82642"}
+VEILORA is a confidential financial operating system enabling organizations and AI agents to execute policy-bound payroll, treasury and grant workflows using encrypted computation on BNB Chain.
+:::Suggested X introduction
+:::writing{variant="social_post" id="82643"}
+Introducing VEILORA.
+
+Financial privacy should extend beyond hiding transactions. Organizations need to compute, coordinate, authorize and execute financial operations without exposing sensitive information.
+
+We're building a confidential financial operating system powered by Zama FHE and BNB Chain.
+
+Private by architecture. Verifiable by design.
+
+#BNBPrivacyHackathon #Zama #BNBChain #FHE
+:::Three-minute pitch structure
+- 0:00–0:25: The problem with transparent financial operations.
+- 0:25–0:50: Introduce VEILORA.
+- 0:50–1:35: Demonstrate encrypted payroll input and FHE computation.
+- 1:35–2:05: Demonstrate policy authorization and execution.
+- 2:05–2:30: Explain the privacy model and what remains publicly visible.
+- 2:30–2:50: Show the larger platform and commercial applications.
+- 2:50–3:00: Explain why confidential financial infrastructure matters.
+15. Useful official resources
+These are the resources to put alongside the engineering prompt:
+- BNB Privacy Hackathon and official requirements
+- Zama protocol documentation
+- BNB Chain developer documentation
+- OpenZeppelin contracts
+- Goldsky indexing documentation
+16. My final strategic recommendation
+There is one decision I would make very deliberately.
+
+Do not market VEILORA as a privacy wallet.
+
+Market it as confidential financial infrastructure.
+
+That changes the customer, the commercial opportunity, the engineering architecture and the potential for expansion.
+
+The long-term opportunity is to become the infrastructure organizations use when they need blockchain programmability but cannot expose their internal financial operations.
+
+Think beyond payroll:
+- Confidential corporate treasury.
+- Private international aid distribution.
+- Confidential contributor compensation.
+- Private institutional allocations.
+- Sealed commercial procurement.
+- Confidential AI-agent payments.
+- Cross-organization financial coordination.
+- Programmable financial privacy APIs.
+Eventually, VEILORA could become an infrastructure layer other financial applications integrate rather than a product users must visit directly.
+
+One important commercial caveat: the name VEILORA and its proposed branding are creative directions, not trademark-cleared assets. Conduct name, domain and trademark checks before committing to global commercial use.
+
+The real objective: deliver a product that judges can test today, organizations could pilot tomorrow, and engineers can continue extending for years.
+
+That is the standard I would hold this build to.
