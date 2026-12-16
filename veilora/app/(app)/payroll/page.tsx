@@ -10,8 +10,7 @@ import { fmtUsd, fmtDateTime, timeAgo, cn, downloadJson } from "@/lib/format";
 import { Badge, Card, Countdown, EncCell, Empty, Field, Modal, PageHead, StateChip, Tabs, Timeline, SimBadge } from "@/components/ui";
 import { Permitted } from "@/components/RouteGuard";
 import { IconPayroll, IconPlay, IconPlus, IconLock, IconProof, IconEyeOff, IconUpload, IconCsv, IconUsers, IconCheck, IconX, IconAlert } from "@/components/Icons";
-
-interface CsvRow { name: string; team: string; compUsd: number; }
+import { parseCsvRows, lintPayrollBatch, computePayrollBand, type CsvRow } from "@/lib/domain/payroll";
 
 export default function PayrollStudio() {
   const ws = useWorkspace();
@@ -32,8 +31,8 @@ export default function PayrollStudio() {
 
   const batch = state.batches.find((b) => b.id === selectedBatch) ?? state.batches[0];
   const approval = useMemo(() => state.approvals.find((a) => a.module === "payroll" && a.opId === batch?.id && ["pending", "approved", "rejected"].includes(a.status)), [state.approvals, batch?.id]);
-  const total = batch?.entries.reduce((s, e) => s + e.amountUsd, 0) ?? 0;
   const compBudget = state.budgets.find((b) => b.name === "Monthly compensation");
+  const hasEncryptedEntries = Boolean(batch?.entries.some((e) => e.encRef.startsWith("enc_")));
 
   /* ---- payroll calendar: semimonthly cut-offs (15th / last day) ---- */
   const cutOffs = useMemo(() => {
@@ -49,30 +48,13 @@ export default function PayrollStudio() {
     return out.slice(0, 6);
   }, []);
 
-  /* ---- salary-band compliance (aggregate only — no individual values shown) ---- */
-  const band = useMemo(() => {
-    if (!batch || batch.entries.length === 0) return null;
-    const amounts = batch.entries.map((e) => e.amountUsd);
-    const max = Math.max(...amounts); const min = Math.min(...amounts);
-    const sorted = [...amounts].sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)];
-    const cap = 6000;
-    return { min, max, median, cap, overCap: amounts.filter((a) => a > cap).length, width: max - min };
-  }, [batch]);
+  /* ---- salary-band compliance (pre-encryption local preview only — sealed after encryption) ---- */
+  const band = useMemo(() => (batch ? computePayrollBand(batch.entries) : null), [batch]);
 
   const runLint = () => {
     if (!batch) return;
-    const items: { level: "critical" | "warning" | "info"; text: string }[] = [];
-    const seen = new Set<string>();
-    for (const e of batch.entries) {
-      if (seen.has(e.contributorId)) items.push({ level: "critical", text: `Duplicate entry: ${e.contributorName} appears twice — settlement would double-pay.` });
-      seen.add(e.contributorId);
-      if (e.amountUsd <= 0) items.push({ level: "critical", text: `Zero/negative amount for ${e.contributorName}.` });
-      if (band && e.amountUsd > band.cap) items.push({ level: "warning", text: `${e.contributorName} exceeds the per-cap reference cap (${fmtUsd(band.cap)}) — limit check will fail.` });
-    }
-    if (compBudget && total > compBudget.amountUsd) items.push({ level: "critical", text: `Batch total exceeds the monthly compensation budget reference — budget policy will reject.` });
-    if (batch.entries.length === 0) items.push({ level: "info", text: "Batch is empty — add contributors before validation." });
-    if (items.length === 0) items.push({ level: "info", text: "No anomalies detected: no duplicates, no cap overruns, total within budget reference." });
+    const remaining = compBudget ? Math.max(0, compBudget.amountUsd - compBudget.spentUsd) : 80000;
+    const items = lintPayrollBatch(batch, remaining);
     setLint({ ok: items.every((i) => i.level !== "critical"), items });
   };
 
@@ -121,16 +103,7 @@ export default function PayrollStudio() {
   };
 
   const parseCsv = (text: string) => {
-    const rows: CsvRow[] = []; const errors: string[] = [];
-    text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((line, i) => {
-      const parts = line.split(",").map((p) => p.trim());
-      if (parts.length < 3) { errors.push(`Line ${i + 1}: expected name, team, compensation`); return; }
-      const amount = Number(parts[2].replace(/[$,\s]/g, ""));
-      if (!Number.isFinite(amount) || amount <= 0) { errors.push(`Line ${i + 1}: invalid compensation "${parts[2]}"`); return; }
-      rows.push({ name: parts[0], team: parts[1], compUsd: amount });
-    });
-    const dupes = rows.filter((r) => state.contributors.some((c) => c.name.toLowerCase() === r.name.toLowerCase())).map((r) => r.name);
-    setPreview({ rows, dupes, errors });
+    setPreview(parseCsvRows(text, state.contributors.map((c) => c.name)));
   };
 
   const stateTimeline = batch ? batch.history.map((h) => ({
@@ -197,19 +170,19 @@ export default function PayrollStudio() {
                 <div className="spread"><span style={{ color: "var(--text-muted)" }}>Idempotency</span><span className="mono" style={{ fontSize: 10.5 }}>{batch.idempotencyKey.slice(0, 14)}…</span></div>
               </div>
               <div className="row-wrap mt-3" style={{ gap: 6 }}>
-                {band ? (
+                {band && !hasEncryptedEntries ? (
                   <>
                     <Badge variant={band.overCap === 0 ? "verified" : "critical"}>band width {fmtUsd(band.width, { compact: true })}</Badge>
                     <Badge variant={band.overCap === 0 ? "verified" : "warning"}>{band.overCap} over cap</Badge>
                     <Badge variant="default">median ref {fmtUsd(band.median, { compact: true })}</Badge>
                   </>
-                ) : null}
+                ) : band ? <Badge variant="fhe">aggregate band sealed — disclosure required</Badge> : null}
               </div>
               <div className="row-wrap mt-3" style={{ gap: 6 }}>
                 <button className="btn sm ghost" onClick={exportMasked}><IconEyeOff size={12} /> Masked export</button>
                 {batch.evidence.length > 0 ? <button className="btn sm ghost" onClick={copyEvidence}><IconProof size={12} /> Copy evidence</button> : null}
               </div>
-              <div style={{ fontSize: 10.5, color: "var(--text-faint)", marginTop: 8 }}>Band chips are aggregate compliance metadata — individual amounts stay sealed.</div>
+              <div style={{ fontSize: 10.5, color: "var(--text-faint)", marginTop: 8 }}>Pre-encryption band previews are local reference checks; once inputs are encrypted only aggregate sealed metadata remains.</div>
             </Card>
             <Card title="Next cut-offs" subtitle="Semimonthly submission windows — submissions after cut-off ride the next cycle">
               <div className="stack-2">
@@ -285,7 +258,7 @@ export default function PayrollStudio() {
                     <EncCell encRef={batch.entries[0]?.encRef.startsWith("enc_") ? `enc_sum_${batch.entries.length}_entries` : "— not encrypted yet —"} shimmer={batch.state === "ENCRYPTING"} />
                   </div>
                   <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>
-                    Plaintext reference visible to officers only via authorized disclosure: <span className="num">{fmtUsd(total)}</span>
+                    {hasEncryptedEntries ? "Aggregate sealed — reveal only through an authorized disclosure grant." : "Not yet encrypted — validate and encrypt to seal the batch total."}
                   </div>
                 </div>
                 <div>
@@ -351,11 +324,13 @@ export default function PayrollStudio() {
                     <Badge variant="default">{approval.decisions.length}/{approval.requiredCount} collected</Badge>
                   </div>
                   {approval.status === "pending" ? (
-                    <div className="row" style={{ gap: 8 }}>
-                      <button className="btn sm verified" onClick={() => actions.decideApproval(approval.id, "approved")}>Approve (as {ws.currentUser.name.split(" ")[0]})</button>
-                      <button className="btn sm danger" onClick={() => actions.decideApproval(approval.id, "rejected", "Rejected from Payroll Studio")}>Reject</button>
-                      <span style={{ fontSize: 11, color: "var(--text-faint)" }}>Expires {fmtDateTime(approval.expiresAt)} — expiry invalidates execution authorization.</span>
-                    </div>
+                    <Permitted perm="act:approval.decide">
+                      <div className="row" style={{ gap: 8 }}>
+                        <button className="btn sm verified" onClick={() => actions.decideApproval(approval.id, "approved")}>Approve (as {ws.currentUser.name.split(" ")[0]})</button>
+                        <button className="btn sm danger" onClick={() => actions.decideApproval(approval.id, "rejected", "Rejected from Payroll Studio")}>Reject</button>
+                        <span style={{ fontSize: 11, color: "var(--text-faint)" }}>Expires {fmtDateTime(approval.expiresAt)} — expiry invalidates execution authorization.</span>
+                      </div>
+                    </Permitted>
                   ) : null}
                 </div>
               ) : (
@@ -496,10 +471,16 @@ export default function PayrollStudio() {
             </div>
           </Field>
           <Field label="Period"><input className="input" value={newPeriod} onChange={(e) => setNewPeriod(e.target.value)} placeholder={preset === "bonus" ? "January 2027 — Sprint bonus" : "January 2027"} /></Field>
-          <button className="btn primary" onClick={() => { const id = actions.createBatch(preset === "bonus" ? `${newPeriod || "January 2027"} — Sprint bonus` : preset === "contractor" ? `${newPeriod || "January 2027"} — Contractor payout` : newPeriod || "January 2027"); setSelectedBatch(id); setTab("batches"); setNewBatchOpen(false); }}>
+          <button className="btn primary" onClick={() => {
+            const teamFilter = preset === "bonus" ? ["Engineering", "Design"] : preset === "contractor" ? ["Operations", "Community"] : null;
+            const ids = teamFilter ? state.contributors.filter((c) => c.active && teamFilter.includes(c.team)).map((c) => c.id) : undefined;
+            const id = actions.createBatch(preset === "bonus" ? `${newPeriod || "January 2027"} — Sprint bonus` : preset === "contractor" ? `${newPeriod || "January 2027"} — Contractor payout` : newPeriod || "January 2027", ids);
+            if (!id) return;
+            setSelectedBatch(id); setTab("batches"); setNewBatchOpen(false);
+          }}>
             Create draft batch
           </button>
-          <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>New batches start empty (DRAFT). The December 2026 seed batch already contains 24 entries.</div>
+          <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>New batches start as DRAFT with entries drawn from the active contributor directory (filtered by template).</div>
         </div>
       </Modal>
 
@@ -542,7 +523,7 @@ export default function PayrollStudio() {
             </button>
             {preview ? (
               <button className="btn primary sm" onClick={() => { const s = actions.importContributors(preview.rows); setCsvOpen(false); setPreview(null); setCsvText(""); if (s.added > 0) setTab("contributors"); }}>
-                Import {preview.rows.length - preview.dupes.length} valid rows
+                Import {preview.rows.length} valid rows
               </button>
             ) : null}
           </div>

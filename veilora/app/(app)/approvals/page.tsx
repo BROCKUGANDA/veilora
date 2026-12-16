@@ -148,7 +148,7 @@ export default function ApprovalsPage() {
       </div>
 
       {rejectFor ? (
-        <div className="overlay" onClick={() => setRejectFor(null)}>
+        <div className="overlay" onClick={() => setRejectFor(null)} role="dialog" aria-modal="true" aria-label="Reject operation">
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: 17 }}>Reject operation</h3>
             <p style={{ fontSize: 12.5, color: "var(--text-muted)" }}>A rejection cancels the linked operation in one atomic step, and your reason is kept as evidence.</p>

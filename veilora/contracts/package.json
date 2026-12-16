@@ -1,22 +1,34 @@
 {
   "name": "veilora-contracts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "VEILORA fhEVM contract scaffold (Zama fhEVM / TFHE). Scaffold only — not compiled or deployed in the web sandbox.",
-  "scripts": {
-    "compile": "hardhat compile",
-    "test": "hardhat test",
-    "deploy:zama": "hardhat run scripts/deploy.ts --network zama",
-    "deploy:bnbtestnet": "hardhat run scripts/deploy.ts --network bnbTestnet"
+  "type": "module",
+  "description": "VEILORA confidential finance contracts on Zama Protocol FHEVM v0.14 (BNB Smart Chain testnet).",
+  "engines": {
+    "node": ">=22.23.4"
   },
-  "devDependencies": {
-    "@nomicfoundation/hardhat-toolbox": "^6.0.0",
-    "@fhevm/hardhat-plugin": "^0.3.0",
-    "typescript": "^5.8.0",
-    "@types/node": "^22.15.0"
+  "scripts": {
+    "build": "hardhat build && node scripts/export-abis.ts",
+    "compile": "hardhat build",
+    "test": "hardhat test",
+    "deploy:bsc": "hardhat ignition deploy --profile production --network bscTestnet ignition/modules/Veilora.ts",
+    "deploy:local": "hardhat ignition deploy --network localhost ignition/modules/Veilora.ts",
+    "seed:bsc": "node scripts/seed-demo.ts",
+    "write-deployment:bsc": "node scripts/write-deployment.ts",
+    "export-abis": "node scripts/export-abis.ts"
   },
   "dependencies": {
-    "fhevm": "^0.8.0",
-    "fhevm-contracts": "^0.8.0"
+    "@fhevm/solidity": "^0.14.9"
+  },
+  "devDependencies": {
+    "@fhevm/hardhat-plugin-v3": "^0.14.2",
+    "@fhevm/sdk": "^0.14.9",
+    "@nomicfoundation/hardhat-ignition": "^3.1.9",
+    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
+    "@types/node": "^22.0.0",
+    "@zama-fhe/sdk": "^3.9.2",
+    "hardhat": "^3.20.0",
+    "typescript": "^6.0.3",
+    "viem": "2.55.19"
   }
 }

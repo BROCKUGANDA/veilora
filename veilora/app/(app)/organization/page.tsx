@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtDate, fmtDateTime, shortAddr, cn } from "@/lib/format";
-import { Badge, Card, Drawer, Field, KV, Modal, PageHead, Switch } from "@/components/ui";
+import { Badge, Card, Drawer, Field, KV, Modal, PageHead } from "@/components/ui";
 import { Permitted } from "@/components/RouteGuard";
 import { ALL_ROLES } from "@/lib/types";
-import { ROLE_PERMISSIONS } from "@/lib/data";
+import { ROLE_ACCESS, can, type Perm } from "@/lib/rbac";
 import { IconOrganization, IconPlus, IconShield, IconAlert, IconRefresh, IconLock, IconUsers } from "@/components/Icons";
 import type { Member } from "@/lib/types";
 
@@ -79,38 +79,31 @@ export default function OrganizationPage() {
             </div>
           </Card>
 
-          <Card title="Role & permission matrix" subtitle="Nine distinct roles — more than an ordinary admin flag">
+          <Card title="Role & permission matrix" subtitle="Nine distinct roles — derived from the single RBAC source of truth">
             <div style={{ overflowX: "auto" }}>
               <table className="tbl">
                 <thead>
                   <tr>
                     <th>Role</th>
-                    {["org.admin", "treasury", "payroll", "approvals.decide", "disclosure", "audit.read", "emergency"].map((h) => <th key={h} style={{ fontSize: 9.5 }}>{h}</th>)}
+                    {(["act:org.manage", "act:treasury.operate", "act:payroll.create", "act:approval.decide", "act:disclosure.grant", "act:evidence.export", "act:security.pause"] as Perm[]).map((perm) => (
+                      <th key={perm} style={{ fontSize: 9.5 }}>{perm.replace(/^act:/, "")}</th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {ROLE_PERMISSIONS.map((rp) => {
-                    const has = (prefixes: string[]) => prefixes.some((p) => rp.permissions.some((x) => x.startsWith(p)));
-                    const cells: [string, boolean][] = [
-                      ["org.admin", rp.permissions.includes("org.admin")],
-                      ["treasury", has(["treasury"])],
-                      ["payroll", has(["payroll"])],
-                      ["approvals.decide", rp.permissions.includes("approvals.decide")],
-                      ["disclosure", has(["disclosure"])],
-                      ["audit.read", rp.permissions.includes("audit.read")],
-                      ["emergency", rp.permissions.includes("emergency.pause")],
-                    ];
-                    return (
-                      <tr key={rp.role}>
-                        <td style={{ fontWeight: 600, fontSize: 12 }}>{rp.role}</td>
-                        {cells.map(([label, v], i) => (
+                  {ALL_ROLES.map((role) => (
+                    <tr key={role}>
+                      <td style={{ fontWeight: 600, fontSize: 12 }}>{role}</td>
+                      {(["act:org.manage", "act:treasury.operate", "act:payroll.create", "act:approval.decide", "act:disclosure.grant", "act:evidence.export", "act:security.pause"] as Perm[]).map((perm, i) => {
+                        const v = can(role, perm);
+                        return (
                           <td key={i} style={{ textAlign: "center" }}>
                             <span style={{ color: v ? "var(--verified)" : "var(--text-faint)", fontSize: 13 }}>{v ? "●" : "○"}</span>
                           </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
+                        );
+                      })}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -137,18 +130,18 @@ export default function OrganizationPage() {
             </div>
           </Card>
 
-          <Card title="Security settings">
+          <Card title="Security posture" subtitle="Honest sandbox boundary">
             <div className="stack-3">
-              <Field label="Session timeout">
-                <select className="select" value={state.org.sessionTimeoutMin} onChange={(e) => actions.updateOrg({ sessionTimeoutMin: Number(e.target.value) })}>
-                  {[15, 30, 60].map((v) => <option key={v} value={v}>{v} minutes</option>)}
-                </select>
-              </Field>
-              <Switch on={state.org.mfaEnabled} onChange={(v) => actions.updateOrg({ mfaEnabled: v })} label="Require MFA for sensitive roles" />
               <div className="row" style={{ gap: 8, alignItems: "flex-start", border: "1px solid var(--border)", borderRadius: "var(--r-md)", padding: "10px 12px" }}>
                 <IconLock size={15} style={{ color: "var(--iris)", flex: "none", marginTop: 2 }} />
                 <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                  High-risk administrative operations (ownership transfer, pause) require multisignature or equivalent controls in production.
+                  This sandbox session lives in browser localStorage; there is no server-side session store here. In live mode, SIWE sessions are HttpOnly cookies backed by the server database, with role checks enforced per route.
+                </span>
+              </div>
+              <div className="row" style={{ gap: 8, alignItems: "flex-start", border: "1px solid var(--border)", borderRadius: "var(--r-md)", padding: "10px 12px" }}>
+                <IconLock size={15} style={{ color: "var(--iris)", flex: "none", marginTop: 2 }} />
+                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                  Session timeout and MFA are not enforced in this sandbox. High-risk administrative operations (pause, ownership) require multisignature or equivalent controls in production.
                 </span>
               </div>
             </div>
@@ -229,7 +222,7 @@ export default function OrganizationPage() {
             <KV rows={[
               ["Email", profile.email],
               ["Wallet", <span key="w" className="mono" style={{ fontSize: 11.5 }}>{shortAddr(profile.wallet, 10, 8)}</span>],
-              ["Role permissions", <span key="p" style={{ fontSize: 11.5 }}>{(ROLE_PERMISSIONS.find((rp) => rp.role === profile.role)?.permissions ?? []).length} scopes</span>],
+              ["Role permissions", <span key="p" style={{ fontSize: 11.5 }}>{ROLE_ACCESS[profile.role]?.perms.length ?? 0} scopes</span>],
               ["Audit events", <span key="a" className="num">{state.audit.filter((a) => a.actor === profile.name).length}</span>],
             ]} />
             <div className="panel-title">Recent attributed activity</div>

@@ -14,6 +14,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from "react";
+import { MEMBERS as DEMO_MEMBERS } from "./data";
 
 export type PlanId = "starter" | "growth" | "scale";
 export type PlanState = "trial" | "expired" | "subscribed";
@@ -129,6 +130,7 @@ interface AuthCtx {
   signInDemo: (personaId: string, name: string, email: string) => void;
   signUp: (name: string, email: string, password: string) => { ok: boolean; error?: string };
   signOut: () => void;
+  setPersonaId: (personaId: string) => void;
   subscribe: (planId: PlanId, cycle: BillingCycle, method: BillingMethod) => Promise<Subscription>;
   cancelSubscription: () => void;
   simulateTrialExpiry: () => void;
@@ -141,6 +143,11 @@ export function useAuth(): AuthCtx {
   const c = useContext(Ctx);
   if (!c) throw new Error("useAuth outside AuthProvider");
   return c;
+}
+
+/** Context access without throwing when no AuthProvider is mounted (live-mode preview). */
+export function useAuthOptional(): AuthCtx | null {
+  return useContext(Ctx);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -189,25 +196,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const startTrialClock = useCallback((existing?: string | null) => {
     const started = existing ?? new Date().toISOString();
     setTrialStartedAt(started);
-    setPlanState("trial");
     return started;
   }, []);
 
   const signIn = useCallback((email: string, password: string, opts?: { personaId?: string; name?: string }) => {
     if (!isEmail(email)) return { ok: false, error: "Enter a valid email address (for example you@company.com)." };
     if (!password || password.length < 8) return { ok: false, error: "Password must be at least 8 characters." };
+    const demoMember = DEMO_MEMBERS.find((m) => m.email.toLowerCase() === email.trim().toLowerCase());
     const s: Session = {
       email: email.trim(),
-      name: opts?.name ?? email.trim().split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-      personaId: opts?.personaId ?? "m1",
+      name: opts?.name ?? demoMember?.name ?? email.trim().split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+      personaId: opts?.personaId ?? demoMember?.id ?? "m1",
       createdAt: new Date().toISOString(),
     };
     setSession(s);
     const hadTrial = ref.current.trialStartedAt;
     const trialAt = startTrialClock(hadTrial);
-    /* a returning subscriber keeps their plan */
-    if (!ref.current.subscription) setPlanState("trial");
-    write({ session: s, trialStartedAt: trialAt, planState: ref.current.subscription ? "subscribed" : "trial", subscription: ref.current.subscription });
+    /* a returning subscriber keeps their plan; an elapsed trial stays expired */
+    const trialAtMs = trialAt ? new Date(trialAt).getTime() + TRIAL_DAYS * 864e5 : Infinity;
+    const planStateNext: PlanState = ref.current.subscription ? "subscribed" : Date.now() >= trialAtMs ? "expired" : "trial";
+    setPlanState(planStateNext);
+    write({ session: s, trialStartedAt: trialAt, planState: planStateNext, subscription: ref.current.subscription });
     return { ok: true };
   }, [startTrialClock, write]);
 
@@ -215,7 +224,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const s: Session = { email, name, personaId, createdAt: new Date().toISOString() };
     setSession(s);
     const trialAt = startTrialClock(ref.current.trialStartedAt);
-    write({ session: s, trialStartedAt: trialAt, planState: ref.current.subscription ? "subscribed" : "trial", subscription: ref.current.subscription });
+    const trialAtMs = trialAt ? new Date(trialAt).getTime() + TRIAL_DAYS * 864e5 : Infinity;
+    const planStateNext: PlanState = ref.current.subscription ? "subscribed" : Date.now() >= trialAtMs ? "expired" : "trial";
+    setPlanState(planStateNext);
+    write({ session: s, trialStartedAt: trialAt, planState: planStateNext, subscription: ref.current.subscription });
   }, [startTrialClock, write]);
 
   const signUp = useCallback((name: string, email: string, password: string) => {
@@ -231,6 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       write({ session: s, trialStartedAt: ref.current.trialStartedAt, planState: "subscribed", subscription: sub });
     } else {
       const started = startTrialClock(null);
+      setPlanState("trial");
       write({ session: s, trialStartedAt: started, planState: "trial", subscription: null });
     }
     return { ok: true };
@@ -240,6 +253,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     persist({ v: 1, session: null, trialStartedAt: ref.current.trialStartedAt, planState: ref.current.planState, subscription: ref.current.subscription });
   }, []);
+
+  const setPersonaId = useCallback((personaId: string) => {
+    const cur = ref.current.session;
+    if (!cur) return;
+    const s: Session = { ...cur, personaId };
+    setSession(s);
+    write({ session: s });
+  }, [write]);
 
   /* Simulated checkout: card (Stripe test-mode target) or on-chain (BNB testnet target). */
   const subscribe = useCallback(async (planId: PlanId, cycle: BillingCycle, method: BillingMethod) => {
@@ -294,8 +315,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthCtx>(() => ({
     hydrated, session, planState, subscription, trial,
-    signIn, signInDemo, signUp, signOut, subscribe, cancelSubscription, simulateTrialExpiry, restoreTrial,
-  }), [hydrated, session, planState, subscription, trial, signIn, signInDemo, signUp, signOut, subscribe, cancelSubscription, simulateTrialExpiry, restoreTrial]);
+    signIn, signInDemo, signUp, signOut, setPersonaId, subscribe, cancelSubscription, simulateTrialExpiry, restoreTrial,
+  }), [hydrated, session, planState, subscription, trial, signIn, signInDemo, signUp, signOut, setPersonaId, subscribe, cancelSubscription, simulateTrialExpiry, restoreTrial]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -14,6 +14,7 @@ export default function Landing() {
           <a href="#engine">Confidential execution</a>
           <a href="#privacy">Privacy model</a>
           <Link href="/pricing">Pricing</Link>
+          <Link href="/live">Live on BSC testnet</Link>
           <div style={{ flex: 1 }} />
           <Link href="/signin" className="btn ghost sm" style={{ textDecoration: "none" }}>Sign in</Link>
           <Link href="/signup?next=%2Fcommand" className="btn primary sm" style={{ textDecoration: "none" }}>Start free trial →</Link>

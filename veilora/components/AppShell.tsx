@@ -40,6 +40,7 @@ const NAV = [
   { group: "Platform", items: [
     { href: "/developer", label: "Developer", Icon: IconDeveloper },
     { href: "/organization", label: "Organization", Icon: IconOrganization },
+    { href: "/live", label: "Live Mode (BSC)", Icon: IconGlobe },
   ]},
 ];
 
@@ -237,7 +238,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="orgbox" onClick={() => setDd(dd === "org" ? "none" : "org")} role="button" aria-label="Switch organization" style={{ position: "relative" }}>
+        <div
+          className="orgbox"
+          onClick={() => setDd(dd === "org" ? "none" : "org")}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDd(dd === "org" ? "none" : "org"); } }}
+          role="button"
+          tabIndex={0}
+          aria-label="Switch organization"
+          aria-expanded={dd === "org"}
+          style={{ position: "relative" }}
+        >
           <div className="orgmark">A</div>
           <div className="orgbox-text" style={{ minWidth: 0 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{state.org.name}</div>
@@ -346,13 +356,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <div style={{ maxHeight: 320, overflowY: "auto" }}>
                 {state.notifs.slice(0, 8).map((n) => (
-                  <div key={n.id} className="dd-item" onClick={() => actions.dismissNotif(n.id)} style={{ opacity: n.read ? 0.55 : 1 }}>
+                  <button type="button" key={n.id} className="dd-item" onClick={() => actions.dismissNotif(n.id)} style={{ opacity: n.read ? 0.55 : 1 }}>
                     <span className="dot" style={{ width: 8, height: 8, borderRadius: 99, background: n.kind === "critical" ? "var(--critical)" : n.kind === "warning" ? "var(--warning)" : n.kind === "success" ? "var(--verified)" : "var(--information)", marginTop: 5, flex: "none" }} />
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 12.5 }}>{n.title}</div>
                       <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{n.body}</div>
                     </div>
-                  </div>
+                  </button>
                 ))}
                 {state.notifs.length === 0 ? <div className="dd-item" style={{ color: "var(--text-muted)" }}>No notifications.</div> : null}
               </div>
@@ -387,13 +397,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="dd-section">Switch demo identity (RBAC)</div>
               <div style={{ maxHeight: 200, overflowY: "auto" }}>
                 {state.members.filter((m) => m.status === "active" && m.id !== currentUser.id).slice(0, 7).map((m) => (
-                  <div key={m.id} className="dd-item" onClick={() => { actions.switchPersona(m.id); setDd("none"); }}>
+                  <button type="button" key={m.id} className="dd-item" onClick={() => { actions.switchPersona(m.id); setDd("none"); }}>
                     <span className="orgmark" style={{ width: 22, height: 22, borderRadius: 6, fontSize: 10 }}>{m.name.split(" ").map((s) => s[0]).slice(0, 2).join("")}</span>
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 12.5 }}>{m.name}</div>
                       <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>{m.role}</div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
 
@@ -407,23 +417,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Switch on={state.prefs.veil} onChange={(v) => actions.setPref("veil", v)} label="Privacy veil (blur encrypted refs)" />
                 </div>
               </div>
-              <div className="dd-item" onClick={() => { router.push("/pricing"); setDd("none"); }}>
+              <button type="button" className="dd-item" onClick={() => { router.push("/pricing"); setDd("none"); }}>
                 <IconZap size={16} /><span>Plans, trial & billing</span>
-              </div>
+              </button>
               {auth.planState !== "expired" ? (
-                <div className="dd-item" onClick={() => { auth.simulateTrialExpiry(); setDd("none"); }}>
+                <button type="button" className="dd-item" onClick={() => { auth.simulateTrialExpiry(); setDd("none"); }}>
                   <IconClock size={16} /><span>Preview the end-of-trial gate (demo)</span>
-                </div>
+                </button>
               ) : null}
-              <div className="dd-item" onClick={() => { router.push("/organization"); setDd("none"); }}>
+              <button type="button" className="dd-item" onClick={() => { router.push("/organization"); setDd("none"); }}>
                 <IconSettings size={16} /><span>Organization settings</span>
-              </div>
-              <div className="dd-item" onClick={() => { actions.resetWorkspace(); setDd("none"); }}>
+              </button>
+              <button type="button" className="dd-item" onClick={() => { actions.resetWorkspace(); setDd("none"); }}>
                 <IconRefresh size={16} /><span>Reset demo workspace</span>
-              </div>
-              <div className="dd-item danger" onClick={() => { auth.signOut(); router.replace("/signin"); }}>
+              </button>
+              <button type="button" className="dd-item danger" onClick={() => { auth.signOut(); router.replace("/signin"); }}>
                 <IconUser size={16} /><span>Sign out</span>
-              </div>
+              </button>
             </div>
           ) : null}
         </div>
@@ -479,9 +489,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
               aria-label="Command palette"
             />
-            <div className="palette-list">
+            <div className="palette-list" role="listbox" aria-label="Commands and search results">
               {paletteItems.map((it, i) => (
-                <div key={it.id} className={cn("palette-item", i === sel && "sel")} onClick={() => runPalette(it.id)} onMouseEnter={() => setSel(i)}>
+                <div key={it.id} role="option" aria-selected={i === sel} className={cn("palette-item", i === sel && "sel")} onClick={() => runPalette(it.id)} onMouseEnter={() => setSel(i)}>
                   {it.group === "Navigate" ? <IconCommand size={15} /> : <IconZap size={15} style={{ color: "var(--iris)" }} />}
                   {it.label}
                   <span className="pi-group">{it.group}</span>

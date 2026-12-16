@@ -311,8 +311,9 @@ export const APPROVALS: ApprovalRequest[] = [
 
 export const OPERATIONS: FinancialOperation[] = [
   { id: "op_gm7", module: "grants", title: "Milestone disbursement — Curriculum v1 (OpenFHE Docs Guild)", encRef: "enc_op_6d21", amountUsd: 6500, state: "SETTLED", policyVersion: "grant-v1.4", idempotencyKey: "idem_c4180a2b", txRef: simRef("gm7"), createdAt: T("2026-12-05T09:10:00Z"), updatedAt: T("2026-12-05T09:16:00Z") },
+  { id: "op_gm8", module: "grants", title: "Milestone disbursement — Playground environment (OpenFHE Docs Guild)", encRef: "enc_op_8e12", amountUsd: 7000, state: "PENDING_APPROVAL", policyVersion: "grant-v1.4", idempotencyKey: "idem_5a7c31f0", createdAt: T("2026-12-15T12:00:00Z"), updatedAt: T("2026-12-15T12:00:00Z") },
   { id: "op_tr_101", module: "treasury", title: "Operational float conversion", encRef: "enc_op_a19f", amountUsd: 2500, state: "SETTLED", policyVersion: "tr-v1.7", idempotencyKey: "idem_77b9e2d1", txRef: simRef("tr101"), createdAt: T("2026-12-09T11:20:00Z"), updatedAt: T("2026-12-09T11:24:00Z") },
-  { id: "op_ag1_1053", module: "agents", title: "Agent conversion — awaiting approval", encRef: "enc_op_5b0c", amountUsd: 2400, state: "PENDING_APPROVAL", policyVersion: "agent-v1.1", idempotencyKey: "idem_0d63aa91", createdAt: T("2026-12-15T10:05:00Z"), updatedAt: T("2026-12-15T10:05:00Z") },
+  { id: "op_ag1_1053", module: "agents", title: "Agent conversion — awaiting approval", encRef: "enc_op_5b0c", amountUsd: 2400, state: "PENDING_APPROVAL", policyVersion: "agent-v1.1", idempotencyKey: "idem_0d63aa91", createdAt: T("2026-12-15T10:05:00Z"), updatedAt: T("2026-12-15T10:05:00Z"), agentId: "ag1", executionId: "ae3" },
 ];
 
 export const AUDIT: AuditEvent[] = [
@@ -357,14 +358,5 @@ export const DISCLOSURES: DisclosureGrant[] = [
   { id: "dg1", scope: "Aggregate payroll statistics (counts + totals only, no individual values)", grantedTo: "Hana Kim (Auditor)", grantedBy: "Elena Marsh (Organization owner)", createdAt: T("2026-12-08T09:00:00Z"), expiresAt: T("2026-12-31T23:59:00Z"), status: "active", note: "Read-only aggregate evidence for year-end audit." },
 ];
 
-export const ROLE_PERMISSIONS: { role: Role; permissions: string[] }[] = [
-  { role: "Organization owner", permissions: ["org.admin", "roles.manage", "treasury.configure", "payroll.configure", "grants.configure", "procurement.configure", "agents.manage", "approvals.decide", "disclosure.grant", "audit.read", "emergency.pause"] },
-  { role: "Financial controller", permissions: ["treasury.configure", "treasury.operate", "payroll.configure", "grants.configure", "procurement.evaluate", "approvals.decide", "audit.read", "disclosure.request"] },
-  { role: "Payroll administrator", permissions: ["payroll.operate", "payroll.import", "approvals.request", "evidence.read"] },
-  { role: "Approver", permissions: ["approvals.decide", "evidence.read"] },
-  { role: "Contributor", permissions: ["self.payment.status"] },
-  { role: "Auditor", permissions: ["audit.read", "evidence.read", "disclosure.aggregate"] },
-  { role: "External verifier", permissions: ["evidence.verify", "disclosure.specific"] },
-  { role: "AI agent", permissions: ["mandate.execute", "operation.propose"] },
-  { role: "Emergency security administrator", permissions: ["emergency.pause", "credentials.rotate", "audit.read"] },
-];
+// NOTE: The authoritative RBAC matrix lives in lib/rbac.ts (ROLE_ACCESS + PERM_LABELS).
+// The previously duplicated ROLE_PERMISSIONS table was removed to avoid divergent matrices.

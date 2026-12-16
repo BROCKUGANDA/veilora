@@ -1,48 +1,40 @@
-import { HardhatUserConfig } from "hardhat/config";
-import "@fhevm/hardhat-plugin";
-import "@nomicfoundation/hardhat-toolbox";
-import * as dotenv from "dotenv";
+import fhevmPlugin from "@fhevm/hardhat-plugin-v3";
+import hardhatToolboxViemPlugin from "@nomicfoundation/hardhat-toolbox-viem";
+import { configVariable, defineConfig } from "hardhat/config";
+import { loadEnv } from "./scripts/utils.ts";
 
-/* VEILORA fhEVM scaffold toolchain config.
-   SCAFFOLD NOTICE: network entries below are configuration placeholders. This
-   sandbox never compiles or deploys these contracts. Fill .env from
-   .env.example on a machine with the Zama fhEVM toolchain installed. */
-dotenv.config();
+// Hardhat 3 does not read .env automatically; load contracts/.env for
+// configVariable("BSC_TESTNET_RPC_URL" | "BSC_TESTNET_PRIVATE_KEY").
+loadEnv();
 
-const config: HardhatUserConfig = {
+const soliditySettings = {
+  optimizer: { enabled: true, runs: 200 },
+  viaIR: true,
+  evmVersion: "cancun",
+} as const;
+
+export default defineConfig({
+  plugins: [hardhatToolboxViemPlugin, fhevmPlugin],
   solidity: {
-    version: "0.8.24",
-    settings: {
-      optimizer: { enabled: true, runs: 200 },
+    profiles: {
+      default: { version: "0.8.27", settings: soliditySettings },
+      production: { version: "0.8.27", settings: soliditySettings },
     },
   },
   networks: {
-    /* Zama public devnet (fhEVM coprocessor). */
-    zama: {
-      url: process.env.ZAMA_RPC_URL ?? "",
-      accounts: process.env.DEPLOYER_KEY ? [process.env.DEPLOYER_KEY] : [],
-      /* Coprocessor / ACL / gateway addresses come from the chain's official
-         deployment sheet — never invent them. */
-      fhevmEnvironment: {
-        aclContractAddress: process.env.ACL_ADDRESS ?? "",
-        fhevmContractAddress: process.env.FHEVM_ADDRESS ?? "",
-        kmsVerifierAddress: process.env.KMS_ADDRESS ?? "",
-        gatewayContractAddress: process.env.GATEWAY_ADDRESS ?? "",
-      },
+    hardhatMainnet: { type: "edr-simulated", chainType: "l1" },
+    localhost: {
+      type: "http",
+      chainType: "l1",
+      chainId: 31337,
+      url: "http://127.0.0.1:8545",
     },
-    /* Production target: BNB Smart Chain testnet with fhEVM coprocessor. */
-    bnbTestnet: {
-      url: process.env.BNB_TESTNET_RPC_URL ?? "https://data-seed-prebsc-1-s1.binance.org:8545/",
+    bscTestnet: {
+      type: "http",
+      chainType: "l1",
       chainId: 97,
-      accounts: process.env.DEPLOYER_KEY ? [process.env.DEPLOYER_KEY] : [],
-      fhevmEnvironment: {
-        aclContractAddress: process.env.ACL_ADDRESS ?? "",
-        fhevmContractAddress: process.env.FHEVM_ADDRESS ?? "",
-        kmsVerifierAddress: process.env.KMS_ADDRESS ?? "",
-        gatewayContractAddress: process.env.GATEWAY_ADDRESS ?? "",
-      },
+      url: configVariable("BSC_TESTNET_RPC_URL"),
+      accounts: [configVariable("BSC_TESTNET_PRIVATE_KEY")],
     },
   },
-};
-
-export default config;
+});

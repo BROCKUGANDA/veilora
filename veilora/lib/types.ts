@@ -103,6 +103,9 @@ export interface FinancialOperation {
   txRef?: string;
   createdAt: string;
   updatedAt: string;
+  /** Links agent-module operations to their agent + execution trace entry. */
+  agentId?: string;
+  executionId?: string;
 }
 
 export interface PayrollEntry {
@@ -156,6 +159,17 @@ export interface ApprovalDecisionRecord {
   role: Role;
   decision: "approved" | "rejected";
   at: string;
+  onBehalfOf?: string;
+}
+
+export interface ApprovalDelegation {
+  id: string;
+  fromMemberId: string;
+  toMemberId: string;
+  note: string;
+  createdAt: string;
+  expiresAt: string;
+  active: boolean;
 }
 
 export interface ApprovalRequest {

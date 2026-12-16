@@ -6,9 +6,10 @@
       Zama fhEVM (TFHE) client encryption + encrypted smart-contract state on
       BNB Smart Chain. That integration is NOT implemented in this sandbox.
    2. This module uses the browser WebCrypto API (AES-256-GCM) to demonstrate
-      the *operational choreography* of confidential inputs: client-side
-      encryption before storage, key-scoped authorized decryption, disclosure
-      grants and denial states.
+      the *operational choreography* in SANDBOX mode: client-side encryption
+      before storage, key-scoped authorized decryption, disclosure grants and
+      denial states. The separate LIVE mode (/live) uses the real Zama SDK
+      (@zama-fhe/sdk 3.9.2) against the fhEVM contracts in /contracts.
    3. Every value produced here is tagged simulated=true and every UI surface
       renders a SIMULATION badge next to it. We never render a fake value as
       if it were an on-chain artifact, and we never mint fake transaction
@@ -105,13 +106,7 @@ export const FHE_OPS = [
   { op: "FHE.eq", note: "encrypted equality test" },
 ] as const;
 
-export interface PolicyCheckResult {
-  rule: string;
-  expression: string;
-  passed: boolean;
-  simulated: true;
-  detail: string;
-}
+import type { PolicyCheckResult } from "./types";
 
 /** Simulated evaluation of an encrypted budget policy. In production this is
     executed by VeilPolicyEngine / VeilPayrollManager as FHE ops over fhEVM

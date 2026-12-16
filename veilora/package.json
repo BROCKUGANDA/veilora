@@ -1,24 +1,34 @@
 {
   "name": "veilora",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "VEILORA — Confidential Financial Operations Infrastructure (NOCTURNE design system). Sandbox build: cryptography, chain settlement and balances are explicitly simulated. Production integration targets Zama fhEVM on BNB Smart Chain.",
+  "description": "VEILORA — Confidential Financial Operations Infrastructure (NOCTURNE design system). Sandbox + live Zama Protocol FHEVM v0.14 mode on BNB Smart Chain testnet.",
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 3000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "smoke:live": "node scripts/live-smoke.mjs",
+    "check": "npm run typecheck && npm run test"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.90.0",
+    "@zama-fhe/sdk": "^3.9.2",
     "framer-motion": "^12.23.0",
     "next": "^15.4.5",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "viem": "2.55.19",
+    "wagmi": "^2.19.0"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^22.0.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.4"
   }
 }

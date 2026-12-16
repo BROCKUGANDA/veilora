@@ -1,0 +1,19 @@
+services:
+  veilora:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_VEILORA_MODE: ${NEXT_PUBLIC_VEILORA_MODE:-sandbox}
+      NEXT_PUBLIC_BSC_TESTNET_RPC_URL: ${NEXT_PUBLIC_BSC_TESTNET_RPC_URL:-https://bsc-testnet.bnbchain.org}
+      BSC_TESTNET_RPC_URL: ${BSC_TESTNET_RPC_URL:-https://bsc-testnet.bnbchain.org}
+      VEILORA_DB_PATH: /data/veilora.db
+      VEILORA_CRON_SECRET: ${VEILORA_CRON_SECRET:-}
+    volumes:
+      - veilora-data:/data
+    restart: unless-stopped
+
+volumes:
+  veilora-data:

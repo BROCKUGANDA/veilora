@@ -1,137 +1,247 @@
-// SPDX-License-Identifier: BSD-3-Clause-Clear
-pragma solidity ^0.8.24;
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.27;
 
-/* ============================================================================
-   VeilPolicyGuard — on-chain agent mandates with encrypted limits (SCAFFOLD)
-   ---------------------------------------------------------------------------
-   Registers AI agents with an ENCRYPTED spend limit and accumulates encrypted
-   usage. Pre-authorisation is a homomorphic check: FHE.le(proposed, remaining)
-   where remaining = limit − spent is computed on ciphertexts. The verdict is
-   an ebool the agent owner can locally decrypt — the limit itself never
-   leaves the encrypted domain. A kill switch revokes instantly.
+import { FHE, euint64, ebool, externalEuint64 } from "@fhevm/solidity/lib/FHE.sol";
+import { ZamaMultiChainConfig } from "@fhevm/solidity/config/ZamaConfig.sol";
+import { VeilOrganizationRegistry } from "./VeilOrganizationRegistry.sol";
+import { VeilAuditRegistry } from "./VeilAuditRegistry.sol";
 
-   SCAFFOLD NOTICE: un-audited, NOT deployed by this repository. The VEILORA
-   Agent Control Room simulates mandate enforcement (limits, policy checks,
-   kill switch) with SIMULATION badges until deployment.
-   ============================================================================ */
+/// @title VeilPolicyGuard
+/// @notice On-chain agent mandates with encrypted spend/tx limits, homomorphic pre-authorization, replay protection and revocation.
+contract VeilPolicyGuard is ZamaMultiChainConfig {
+    bytes32 public constant ROLE_CONTROLLER = keccak256("VEIL_CONTROLLER");
+    bytes32 public constant ROLE_SECURITY_ADMIN = keccak256("VEIL_SECURITY_ADMIN");
+    bytes32 public constant EVIDENCE_AGENT_EXECUTION = keccak256("agent_execution");
 
-import { FHE, euint64, ebool } from "fhevm/lib/FHE.sol";
-
-contract VeilPolicyGuard {
-    enum AgentStatus { Active, Paused, Revoked }
+    enum MandateStatus {
+        None,
+        Active,
+        Paused,
+        Revoked
+    }
 
     struct Mandate {
-        AgentStatus status;
-        address owner;
-        bytes32 opsBitmap;         // plaintext capability whitelist (config, not financial data)
+        bytes32 orgId;
+        address agent;
+        bytes32 opsBitmap;
+        MandateStatus status;
         uint64 expiresAt;
-        euint64 spendLimit;        // encrypted lifetime cap
-        euint64 txLimit;           // encrypted per-transaction cap
-        euint64 spent;             // encrypted accumulated usage
+        euint64 spendLimit;
+        euint64 txLimit;
+        euint64 spent;
     }
 
-    address public governor;
+    struct PendingAuth {
+        uint256 mandateId;
+        euint64 amount;
+        ebool ok;
+        bool exists;
+        bool finalized;
+        bool allowed;
+        bool consumed;
+    }
+
+    VeilOrganizationRegistry public immutable registry;
+    VeilAuditRegistry public immutable auditRegistry;
+
     mapping(uint256 => Mandate) private _mandates;
+    mapping(bytes32 => PendingAuth) private _auths;
     uint256 public mandateCount;
 
-    event MandateRegistered(uint256 indexed id, address indexed owner, bytes32 opsBitmap, bytes32 limitHandle);
-    event MandateStatus(uint256 indexed id, AgentStatus status);
-    event UsageReported(uint256 indexed id, bytes32 spentHandle);
-    event Preauthorisation(uint256 indexed id, bytes32 verdictHandle); // ebool, never a bool
+    event MandateRegistered(
+        uint256 indexed mandateId, bytes32 indexed orgId, address indexed agent, bytes32 opsBitmap, uint64 expiresAt
+    );
+    event MandateStatusChanged(uint256 indexed mandateId, MandateStatus status);
+    event PreauthorizationRequested(bytes32 indexed opId, uint256 indexed mandateId, bytes32 okHandle);
+    event PreauthorizationFinalized(bytes32 indexed opId, bool allowed);
+    event AgentExecutionRecorded(bytes32 indexed opId, uint256 indexed mandateId, bytes32 spentHandle);
 
-    modifier onlyGovernor() { require(msg.sender == governor, "auth"); _; }
+    error NotAuthorized();
+    error InvalidInput();
+    error InvalidState();
+    error OrgInactive();
+    error MandateNotFound();
+    error MandateNotActive();
+    error MandateExpired();
+    error ActionNotPermitted();
+    error OpAlreadyUsed();
+    error PendingAuthNotFound();
+    error PreauthNotAllowed();
 
-    constructor() { governor = msg.sender; }
+    constructor(address registry_, address auditRegistry_) {
+        registry = VeilOrganizationRegistry(registry_);
+        auditRegistry = VeilAuditRegistry(auditRegistry_);
+    }
 
-    /* ---------------------------- registration ---------------------------- */
+    function _requireController(bytes32 orgId) internal view {
+        if (!registry.hasRole(orgId, ROLE_CONTROLLER, msg.sender)) revert NotAuthorized();
+        if (!registry.isActive(orgId)) revert OrgInactive();
+    }
 
-    /// @notice limits arrive user-encrypted (agent operator encrypts
-    /// client-side via the fhevm SDK).
     function registerMandate(
-        address owner,
+        bytes32 orgId,
+        address agent,
         bytes32 opsBitmap,
         uint64 expiresAt,
-        bytes32 handleSpendLimit, bytes calldata proofLimit,
-        bytes32 handleTxLimit, bytes calldata proofTx
-    ) external onlyGovernor returns (uint256 id) {
-        require(expiresAt > block.timestamp, "expiry");
-        id = mandateCount;
-        Mandate storage m = _mandates[id];
-        m.status = AgentStatus.Active;
-        m.owner = owner;
+        externalEuint64 encryptedSpendLimit,
+        externalEuint64 encryptedTxLimit,
+        bytes calldata inputProof
+    ) external returns (uint256 mandateId) {
+        _requireController(orgId);
+        if (agent == address(0) || expiresAt <= block.timestamp) revert InvalidInput();
+        euint64 spendLimit = FHE.fromExternal(encryptedSpendLimit, inputProof);
+        euint64 txLimit = FHE.fromExternal(encryptedTxLimit, inputProof);
+        mandateId = ++mandateCount;
+        Mandate storage m = _mandates[mandateId];
+        m.orgId = orgId;
+        m.agent = agent;
         m.opsBitmap = opsBitmap;
+        m.status = MandateStatus.Active;
         m.expiresAt = expiresAt;
-        m.spendLimit = FHE.fromExternal(handleSpendLimit, proofLimit);
-        m.txLimit = FHE.fromExternal(handleTxLimit, proofTx);
-        m.spent = FHE.asEuint64(0);
-        FHE.allowThis(m.spendLimit); FHE.allowThis(m.txLimit); FHE.allowThis(m.spent);
-        FHE.allow(m.spendLimit, owner); // owner sees their own cap, nobody else's
-        FHE.allow(m.txLimit, owner);
-        mandateCount += 1;
-        emit MandateRegistered(id, owner, opsBitmap, euint64.unwrap(m.spendLimit));
+        m.spendLimit = spendLimit;
+        m.txLimit = txLimit;
+        FHE.allowThis(spendLimit);
+        FHE.allow(spendLimit, registry.ownerOf(orgId));
+        FHE.allowThis(txLimit);
+        FHE.allow(txLimit, registry.ownerOf(orgId));
+        emit MandateRegistered(mandateId, orgId, agent, opsBitmap, expiresAt);
     }
 
-    /* ------------------------- authorisation core ------------------------- */
+    function preauthorize(
+        bytes32 opId,
+        uint256 mandateId,
+        uint8 actionIndex,
+        externalEuint64 encryptedAmount,
+        bytes calldata inputProof
+    ) external {
+        if (opId == bytes32(0)) revert InvalidInput();
+        Mandate storage m = _mandates[mandateId];
+        if (m.status == MandateStatus.None) revert MandateNotFound();
+        if (m.status != MandateStatus.Active) revert MandateNotActive();
+        if (block.timestamp >= m.expiresAt) revert MandateExpired();
+        if (actionIndex >= 256 || ((m.opsBitmap >> actionIndex) & bytes32(uint256(1))) == bytes32(0)) {
+            revert ActionNotPermitted();
+        }
+        if (_auths[opId].exists) revert OpAlreadyUsed();
 
-    /// @notice Homomorphic pre-authorisation. Verdict = proposed ≤ remaining.
-    /// The VERDICT handle is permitted to the caller for local decryption;
-    /// limits, tx caps and accumulated usage stay sealed.
-    function preauthorise(uint256 id, bytes32 handleProposed, bytes calldata proofProposed)
-        external returns (ebool verdict)
+        euint64 amount = FHE.fromExternal(encryptedAmount, inputProof);
+        // No subtraction: compare spent + amount against spendLimit directly to avoid homomorphic underflow.
+        ebool withinTx = FHE.le(amount, m.txLimit);
+        ebool withinTotal = FHE.le(FHE.add(m.spent, amount), m.spendLimit);
+        ebool ok = FHE.and(withinTx, withinTotal);
+
+        PendingAuth storage pa = _auths[opId];
+        pa.mandateId = mandateId;
+        pa.amount = amount;
+        pa.ok = ok;
+        pa.exists = true;
+        FHE.allowThis(amount);
+        FHE.allowThis(ok);
+        FHE.makePubliclyDecryptable(ok);
+        emit PreauthorizationRequested(opId, mandateId, FHE.toBytes32(ok));
+    }
+
+    function finalizePreauthorization(bytes32 opId, bytes calldata abiEncodedClearTexts, bytes calldata proof)
+        external
     {
-        Mandate storage m = _mandates[id];
-        require(m.status == AgentStatus.Active, "mandate: inactive");
-        require(block.timestamp <= m.expiresAt, "mandate: expired");
-        require(m.owner == msg.sender, "auth: owner");
+        PendingAuth storage pa = _auths[opId];
+        if (!pa.exists) revert PendingAuthNotFound();
+        if (pa.finalized) revert InvalidState();
 
-        euint64 proposed = FHE.fromExternal(handleProposed, proofProposed);
+        bytes32[] memory handles = new bytes32[](1);
+        handles[0] = FHE.toBytes32(pa.ok);
+        FHE.checkSignatures(handles, abiEncodedClearTexts, proof);
+        (bool allowed) = abi.decode(abiEncodedClearTexts, (bool));
 
-        /* remaining = limit − spent  (homomorphic, no decryption) */
-        euint64 remaining = FHE.sub(m.spendLimit, m.spent);
-        ebool withinSpend = FHE.le(proposed, remaining);
-        ebool withinTx = FHE.le(proposed, m.txLimit);
-
-        /* branchless conjunction: verdict = withinSpend AND withinTx
-           expressed via select to stay in the encrypted domain. */
-        verdict = FHE.select(withinSpend, withinTx, FHE.asEbool(false));
-        FHE.allowThis(verdict);
-        FHE.allow(verdict, msg.sender);
-        emit Preauthorisation(id, ebool.unwrap(verdict));
+        pa.finalized = true;
+        pa.allowed = allowed;
+        emit PreauthorizationFinalized(opId, allowed);
     }
 
-    /// @notice Post-execution usage accumulation (called after settlement).
-    function reportUsage(uint256 id, bytes32 handleUsed, bytes calldata proof) external onlyGovernor {
-        Mandate storage m = _mandates[id];
-        require(m.status == AgentStatus.Active, "mandate: inactive");
-        euint64 used = FHE.fromExternal(handleUsed, proof);
-        m.spent = FHE.add(m.spent, used);
-        FHE.allowThis(m.spent);
-        emit UsageReported(id, euint64.unwrap(m.spent));
+    function consumePreauthorization(bytes32 opId) external {
+        PendingAuth storage pa = _auths[opId];
+        if (!pa.exists) revert PendingAuthNotFound();
+        if (!pa.finalized) revert InvalidState();
+        if (!pa.allowed) revert PreauthNotAllowed();
+        if (pa.consumed) revert OpAlreadyUsed();
+        Mandate storage m = _mandates[pa.mandateId];
+        if (m.status != MandateStatus.Active) revert MandateNotActive();
+        if (block.timestamp >= m.expiresAt) revert MandateExpired();
+
+        pa.consumed = true;
+        euint64 newSpent = FHE.add(m.spent, pa.amount);
+        m.spent = newSpent;
+        FHE.allowThis(newSpent);
+        FHE.allow(newSpent, registry.ownerOf(m.orgId));
+        auditRegistry.recordEvidence(
+            m.orgId,
+            keccak256("agents"),
+            opId,
+            EVIDENCE_AGENT_EXECUTION,
+            bytes32(0),
+            keccak256(abi.encode(opId, pa.mandateId, m.agent)),
+            FHE.toBytes32(newSpent)
+        );
+        emit AgentExecutionRecorded(opId, pa.mandateId, FHE.toBytes32(newSpent));
     }
 
-    /* ---------------------------- kill switch ----------------------------- */
-
-    function pause(uint256 id) external {
-        require(_mandates[id].owner == msg.sender || msg.sender == governor, "auth");
-        _mandates[id].status = AgentStatus.Paused;
-        emit MandateStatus(id, AgentStatus.Paused);
+    function setMandateStatus(uint256 mandateId, MandateStatus newStatus) external {
+        Mandate storage m = _mandates[mandateId];
+        if (m.status == MandateStatus.None) revert MandateNotFound();
+        if (newStatus == MandateStatus.None) revert InvalidInput();
+        if (
+            !registry.hasRole(m.orgId, ROLE_CONTROLLER, msg.sender)
+                && !registry.hasRole(m.orgId, ROLE_SECURITY_ADMIN, msg.sender)
+        ) revert NotAuthorized();
+        if (m.status == MandateStatus.Revoked) revert InvalidState();
+        if (newStatus == MandateStatus.Active && m.status != MandateStatus.Paused && m.status != MandateStatus.Active) {
+            revert InvalidState();
+        }
+        m.status = newStatus;
+        emit MandateStatusChanged(mandateId, newStatus);
     }
 
-    /// @notice Irrevocable kill switch — matches the app's "Revoke" doctrine.
-    function revoke(uint256 id) external onlyGovernor {
-        _mandates[id].status = AgentStatus.Revoked;
-        emit MandateStatus(id, AgentStatus.Revoked);
+    function getMandate(uint256 mandateId)
+        external
+        view
+        returns (
+            bytes32 orgId,
+            address agent,
+            bytes32 opsBitmap,
+            MandateStatus status,
+            uint64 expiresAt,
+            bytes32 spendLimitHandle,
+            bytes32 txLimitHandle,
+            bytes32 spentHandle
+        )
+    {
+        Mandate storage m = _mandates[mandateId];
+        if (m.status == MandateStatus.None) revert MandateNotFound();
+        return (
+            m.orgId,
+            m.agent,
+            m.opsBitmap,
+            m.status,
+            m.expiresAt,
+            FHE.toBytes32(m.spendLimit),
+            FHE.toBytes32(m.txLimit),
+            FHE.isInitialized(m.spent) ? FHE.toBytes32(m.spent) : bytes32(0)
+        );
     }
 
-    /* --------------------------- evidence reads --------------------------- */
-
-    function spentHandle(uint256 id) external view returns (bytes32) {
-        return euint64.unwrap(_mandates[id].spent);
-    }
-    function limitHandle(uint256 id) external view returns (bytes32) {
-        return euint64.unwrap(_mandates[id].spendLimit);
-    }
-    function opsBitmapOf(uint256 id) external view returns (bytes32) {
-        return _mandates[id].opsBitmap;
+    function getPendingAuth(bytes32 opId)
+        external
+        view
+        returns (uint256 mandateId, bytes32 okHandle, bool exists, bool finalized, bool allowed, bool consumed)
+    {
+        PendingAuth storage pa = _auths[opId];
+        return (
+            pa.mandateId,
+            pa.exists ? FHE.toBytes32(pa.ok) : bytes32(0),
+            pa.exists,
+            pa.finalized,
+            pa.allowed,
+            pa.consumed
+        );
     }
 }
