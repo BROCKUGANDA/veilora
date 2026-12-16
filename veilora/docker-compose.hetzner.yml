@@ -1,0 +1,72 @@
+# VEILORA — Hetzner VPS deployment (Docker + Cloudflare Tunnel).
+#
+# Terminates public TLS at Cloudflare and reaches the app over the private
+# compose network; no host port is published, so it cannot collide with other
+# services on the shared Hetzner host.
+#
+# Usage on the server (from /opt/veilora):
+#   docker compose -f docker-compose.hetzner.yml up -d --build
+#
+# Requires:
+#   .env                         (NEXT_PUBLIC_VEILORA_MODE=live, RPC URLs, VEILORA_CRON_SECRET, ...)
+#   cloudflared/config.yml       (tunnel ingress: veilora.aiazimara.com -> http://veilora:3000)
+#   cloudflared/creds.json       (credentials for the `veilora` Cloudflare Tunnel, root-only)
+
+name: veilora
+
+services:
+  veilora:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_VEILORA_MODE: live
+        NEXT_PUBLIC_BSC_TESTNET_RPC_URL: ${NEXT_PUBLIC_BSC_TESTNET_RPC_URL:-https://bsc-testnet.bnbchain.org}
+    container_name: veilora-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      VEILORA_DB_PATH: /data/veilora.db
+      NEXT_PUBLIC_VEILORA_MODE: live
+      NEXT_PUBLIC_BSC_TESTNET_RPC_URL: ${NEXT_PUBLIC_BSC_TESTNET_RPC_URL:-https://bsc-testnet.bnbchain.org}
+      BSC_TESTNET_RPC_URL: ${BSC_TESTNET_RPC_URL:-https://bsc-testnet.bnbchain.org}
+    volumes:
+      - ./data:/data
+    expose:
+      - "3000"
+    networks:
+      - veilora
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: veilora-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./cloudflared:/etc/cloudflared:ro
+    depends_on:
+      veilora:
+        condition: service_healthy
+    networks:
+      - veilora
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  veilora:
+    driver: bridge

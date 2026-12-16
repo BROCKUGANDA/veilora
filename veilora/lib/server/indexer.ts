@@ -88,29 +88,35 @@ export async function syncIndexer(): Promise<SyncResult> {
   const fromBlock = lastBlock + 1n > deployBlock ? lastBlock + 1n : deployBlock;
   if (fromBlock > safeBlock) return { ...empty, fromBlock: fromBlock.toString(), toBlock: safeBlock.toString() };
 
+  // Public BSC RPCs cap eth_getLogs block ranges (e.g. 10k blocks); query in
+  // bounded windows so cold starts and catch-up syncs stay within provider limits.
+  const MAX_LOG_RANGE = 5000n;
   const events: DecodedEvent[] = [];
-  for (const [contractName, address] of entries) {
-    const abiName = contractName as ContractAbiName;
-    const abi = CONTRACT_ABIS[abiName];
-    if (!abi) continue;
-    let logs: Log[] = [];
-    try {
-      logs = await client.getLogs({ address, fromBlock, toBlock: safeBlock });
-    } catch {
-      throw new Error(`RPC unavailable while fetching logs for ${contractName}`);
-    }
-    if (logs.length === 0) continue;
-    const parsed = parseAllEvents(abi as unknown as Abi, logs);
-    for (const ev of parsed) {
-      if (!ev.eventName) continue;
-      events.push({
-        contract: contractName,
-        eventName: ev.eventName,
-        args: toArgs(ev.args),
-        txHash: (ev.transactionHash ?? null) as `0x${string}` | null,
-        blockNumber: Number(ev.blockNumber ?? 0),
-        logIndex: Number(ev.logIndex ?? 0),
-      });
+  for (let chunkStart = fromBlock; chunkStart <= safeBlock; chunkStart += MAX_LOG_RANGE) {
+    const chunkEnd = chunkStart + MAX_LOG_RANGE - 1n > safeBlock ? safeBlock : chunkStart + MAX_LOG_RANGE - 1n;
+    for (const [contractName, address] of entries) {
+      const abiName = contractName as ContractAbiName;
+      const abi = CONTRACT_ABIS[abiName];
+      if (!abi) continue;
+      let logs: Log[] = [];
+      try {
+        logs = await client.getLogs({ address, fromBlock: chunkStart, toBlock: chunkEnd });
+      } catch {
+        throw new Error(`RPC unavailable while fetching logs for ${contractName}`);
+      }
+      if (logs.length === 0) continue;
+      const parsed = parseAllEvents(abi as unknown as Abi, logs);
+      for (const ev of parsed) {
+        if (!ev.eventName) continue;
+        events.push({
+          contract: contractName,
+          eventName: ev.eventName,
+          args: toArgs(ev.args),
+          txHash: (ev.transactionHash ?? null) as `0x${string}` | null,
+          blockNumber: Number(ev.blockNumber ?? 0),
+          logIndex: Number(ev.logIndex ?? 0),
+        });
+      }
     }
   }
   events.sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);

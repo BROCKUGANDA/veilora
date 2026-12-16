@@ -1,0 +1,20 @@
+# Dependencies and build output are recreated inside the image.
+node_modules
+.next
+.data
+.git
+test-results
+playwright-report
+tsconfig.tsbuildinfo
+*.log
+
+# Never bake local secrets into the image.
+.env
+.env.local
+.env.*.local
+
+# Nested contract toolchain files not needed by the runtime image.
+contracts/node_modules
+contracts/artifacts
+contracts/cache
+contracts/ignition
