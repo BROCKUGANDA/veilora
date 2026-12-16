@@ -1,0 +1,459 @@
+     1→"use client";
+     2→/* VEILORA · Payroll Studio — the flagship confidential workflow.
+     3→   Confidential inputs → client-side encryption → encrypted policy checks →
+     4→   2-of-2 officer approvals → settlement (simulated) → sealed evidence.
+     5→   Individual compensation values are never displayed as plaintext. */
+     6→
+     7→import { useEffect, useMemo, useRef, useState } from "react";
+     8→import { useWorkspace } from "@/lib/store";
+     9→import { fmtUsd, fmtDateTime, timeAgo, cn } from "@/lib/format";
+    10→import { Badge, Card, EncCell, Empty, Field, Modal, PageHead, StateChip, Tabs, Timeline, SimBadge } from "@/components/ui";
+    11→import { IconPayroll, IconPlay, IconPlus, IconLock, IconProof, IconEyeOff, IconUpload, IconCsv, IconUsers, IconCheck, IconX, IconAlert } from "@/components/Icons";
+    12→
+    13→interface CsvRow { name: string; team: string; compUsd: number; }
+    14→
+    15→export default function PayrollStudio() {
+    16→  const ws = useWorkspace();
+    17→  const { state, actions } = ws;
+    18→  const [tab, setTab] = useState("batches");
+    19→  const [selectedBatch, setSelectedBatch] = useState<string>("pb_dec_2026");
+    20→  const [newBatchOpen, setNewBatchOpen] = useState(false);
+    21→  const [newPeriod, setNewPeriod] = useState("January 2027");
+    22→  const [addContribOpen, setAddContribOpen] = useState(false);
+    23→  const [csvOpen, setCsvOpen] = useState(false);
+    24→  const [csvText, setCsvText] = useState("");
+    25→  const [preview, setPreview] = useState<{ rows: CsvRow[]; dupes: string[]; errors: string[] } | null>(null);
+    26→  const [contrib, setContrib] = useState({ name: "", team: "Engineering", wallet: "", compUsd: 3000 });
+    27→  const [demoRunning, setDemoRunning] = useState(false);
+    28→  const started = useRef(false);
+    29→
+    30→  const batch = state.batches.find((b) => b.id === selectedBatch) ?? state.batches[0];
+    31→  const approval = useMemo(() => state.approvals.find((a) => a.module === "payroll" && a.opId === batch?.id && ["pending", "approved", "rejected"].includes(a.status)), [state.approvals, batch?.id]);
+    32→  const total = batch?.entries.reduce((s, e) => s + e.amountUsd, 0) ?? 0;
+    33→  const compBudget = state.budgets.find((b) => b.name === "Monthly compensation");
+    34→
+    35→  /* Auto-start guided demo when arriving via command palette (?demo=1). */
+    36→  useEffect(() => {
+    37→    if (started.current) return;
+    38→    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+    39→      started.current = true;
+    40→      runDemo();
+    41→    }
+    42→    // eslint-disable-next-line react-hooks/exhaustive-deps
+    43→  }, []);
+    44→
+    45→  const runDemo = async () => {
+    46→    if (demoRunning) return;
+    47→    setDemoRunning(true);
+    48→    await actions.guidedPayrollDemo("pb_dec_2026");
+    49→    setSelectedBatch("pb_dec_2026");
+    50→    setDemoRunning(false);
+    51→  };
+    52→
+    53→  const parseCsv = (text: string) => {
+    54→    const rows: CsvRow[] = []; const errors: string[] = [];
+    55→    text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((line, i) => {
+    56→      const parts = line.split(",").map((p) => p.trim());
+    57→      if (parts.length < 3) { errors.push(`Line ${i + 1}: expected name, team, compensation`); return; }
+    58→      const amount = Number(parts[2].replace(/[$,\s]/g, ""));
+    59→      if (!Number.isFinite(amount) || amount <= 0) { errors.push(`Line ${i + 1}: invalid compensation "${parts[2]}"`); return; }
+    60→      rows.push({ name: parts[0], team: parts[1], compUsd: amount });
+    61→    });
+    62→    const dupes = rows.filter((r) => state.contributors.some((c) => c.name.toLowerCase() === r.name.toLowerCase())).map((r) => r.name);
+    63→    setPreview({ rows, dupes, errors });
+    64→  };
+    65→
+    66→  const stateTimeline = batch ? batch.history.map((h) => ({
+    67→    title: h.state.replace(/_/g, " "),
+    68→    note: h.note,
+    69→    time: fmtDateTime(h.at),
+    70→    tone: h.state === "FAILED" ? "failed" as const : h.state === "SETTLED" ? "done" as const : h.state === batch.state ? "active" as const : "done" as const,
+    71→  })) : [];
+    72→
+    73→  return (
+    74→    <div className="page">
+    75→      <PageHead
+    76→        title="Payroll Studio"
+    77→        sub="Confidential compensation management — encrypted inputs, encrypted policy evaluation, officer approvals and settlement tracking."
+    78→        badge={<Badge variant="fhe">FHE workflow · simulated in sandbox</Badge>}
+    79→        actions={
+    80→          <>
+    81→            <button className="btn ghost sm" onClick={() => setCsvOpen(true)}><IconCsv size={14} /> CSV import</button>
+    82→            <button className="btn ghost sm" onClick={() => setAddContribOpen(true)}><IconPlus size={14} /> Contributor</button>
+    83→            <button className="btn primary sm" disabled={demoRunning} onClick={runDemo}>
+    84→              <IconPlay size={13} /> {demoRunning ? "Demo running…" : "Run guided demo"}
+    85→            </button>
+    86→          </>
+    87→        }
+    88→      />
+    89→
+    90→      <Tabs
+    91→        active={tab}
+    92→        onChange={setTab}
+    93→        tabs={[
+    94→          { id: "batches", label: "Batches", count: state.batches.length },
+    95→          { id: "contributors", label: "Contributor directory", count: state.contributors.length },
+    96→          { id: "how", label: "How confidentiality works" },
+    97→        ]}
+    98→      />
+    99→
+   100→      {tab === "batches" && batch && (
+   101→        <div className="grid mt-4 grid-side">
+   102→          {/* Batch list */}
+   103→          <div className="stack-3">
+   104→            <Card title="Payroll periods" actions={<button className="btn sm ghost" onClick={() => setNewBatchOpen(true)}><IconPlus size={12} /></button>}>
+   105→              <div className="stack-2">
+   106→                {state.batches.map((b) => (
+   107→                  <button
+   108→                    key={b.id}
+   109→                    className={cn("nav-item", b.id === batch.id && "active")}
+   110→                    style={{ width: "100%", border: "1px solid var(--border)", background: "transparent" }}
+   111→                    onClick={() => setSelectedBatch(b.id)}
+   112→                  >
+   113→                    <span style={{ flex: 1, textAlign: "left" }}>{b.period}</span>
+   114→                    <StateChip state={b.state} />
+   115→                  </button>
+   116→                ))}
+   117→              </div>
+   118→            </Card>
+   119→            <Card title="Cycle facts" accent>
+   120→              <div className="stack-2" style={{ fontSize: 12 }}>
+   121→                <div className="spread"><span style={{ color: "var(--text-muted)" }}>Entries</span><span className="num">{batch.entries.length}</span></div>
+   122→                <div className="spread"><span style={{ color: "var(--text-muted)" }}>Encrypted inputs</span><span className="num">{batch.entries.filter((e) => e.encRef.startsWith("enc_")).length}/{batch.entries.length}</span></div>
+   123→                <div className="spread"><span style={{ color: "var(--text-muted)" }}>Policy</span><Badge variant="default">{batch.policyVersion}</Badge></div>
+   124→                <div className="spread"><span style={{ color: "var(--text-muted)" }}>Budget reference</span><span className="num">{compBudget ? fmtUsd(compBudget.amountUsd) : "—"}</span></div>
+   125→                <div className="spread"><span style={{ color: "var(--text-muted)" }}>Idempotency</span><span className="mono" style={{ fontSize: 10.5 }}>{batch.idempotencyKey.slice(0, 14)}…</span></div>
+   126→              </div>
+   127→            </Card>
+   128→            <Card title="Demo the denial path">
+   129→              <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 0 }}>
+   130→                Simulate a role without disclosure grants attempting to decrypt this batch. Access is denied and the incident is recorded.
+   131→              </p>
+   132→              <button className="btn sm danger" onClick={() => actions.attemptUnauthorizedDecrypt(batch.id)}>
+   133→                <IconAlert size={13} /> Attempt unauthorized decryption
+   134→              </button>
+   135→            </Card>
+   136→          </div>
+   137→
+   138→          {/* Batch detail */}
+   139→          <div className="stack-4">
+   140→            <Card
+   141→              title={<span className="row" style={{ gap: 10 }}>{batch.period} <StateChip state={batch.state} /></span>}
+   142→              subtitle={`Created ${timeAgo(batch.createdAt)} · policy ${batch.policyVersion} pinned`}
+   143→              actions={
+   144→                <>
+   145→                  {batch.state === "DRAFT" && <button className="btn sm ghost" onClick={() => actions.validateBatch(batch.id)}>Validate</button>}
+   146→                  {batch.state === "VALIDATING" && <button className="btn sm primary" onClick={() => actions.encryptBatch(batch.id)}><IconLock size={13} /> Encrypt inputs</button>}
+   147→                  {batch.state === "READY_FOR_APPROVAL" && <button className="btn sm primary" onClick={() => actions.requestBatchApproval(batch.id)}>Request approval (2-of-2)</button>}
+   148→                  {batch.state === "APPROVED" && <button className="btn sm verified" onClick={() => actions.executeBatch(batch.id)}><IconPlay size={13} /> Execute settlement</button>}
+   149→                </>
+   150→              }
+   151→            >
+   152→              {/* State machine strip */}
+   153→              <div className="row-wrap" style={{ gap: 6, marginBottom: 14 }}>
+   154→                {(["DRAFT", "VALIDATING", "ENCRYPTING", "READY_FOR_APPROVAL", "PENDING_APPROVAL", "APPROVED", "SUBMITTED", "CONFIRMED", "SETTLED"] as const).map((s) => {
+   155→                  const idx = batch.history.findIndex((h) => h.state === s);
+   156→                  const reached = idx >= 0;
+   157→                  const current = batch.state === s;
+   158→                  return (
+   159→                    <span key={s} className={cn("tag")} style={{
+   160→                      opacity: reached || current ? 1 : 0.4,
+   161→                      borderColor: current ? "var(--border-accent)" : undefined,
+   162→                      background: current ? "rgba(139,92,246,0.14)" : undefined,
+   163→                    }}>{s.replace(/_/g, " ")}</span>
+   164→                  );
+   165→                })}
+   166→                {batch.state === "FAILED" ? <Badge variant="critical" pulse>FAILED — halted honestly</Badge> : null}
+   167→              </div>
+   168→
+   169→              <div className="grid grid2b">
+   170→                <div>
+   171→                  <div className="field-label">Encrypted batch total</div>
+   172→                  <div className="row" style={{ gap: 8 }}>
+   173→                    <EncCell encRef={batch.entries[0]?.encRef.startsWith("enc_") ? `enc_sum_${batch.entries.length}_entries` : "— not encrypted yet —"} shimmer={batch.state === "ENCRYPTING"} />
+   174→                  </div>
+   175→                  <div style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 6 }}>
+   176→                    Plaintext reference visible to officers only via authorized disclosure: <span className="num">{fmtUsd(total)}</span>
+   177→                  </div>
+   178→                </div>
+   179→                <div>
+   180→                  <div className="field-label">Settlement</div>
+   181→                  {batch.txRef ? (
+   182→                    <div className="row" style={{ gap: 8 }}>
+   183→                      <span className="mono" style={{ fontSize: 11.5, color: "var(--iris)" }}>{batch.txRef}</span>
+   184→                      <SimBadge />
+   185→                    </div>
+   186→                  ) : <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Not submitted — states above are authoritative.</span>}
+   187→                </div>
+   188→              </div>
+   189→            </Card>
+   190→
+   191→            {/* Policy evaluation */}
+   192→            {batch.budgetCheck && batch.limitCheck ? (
+   193→              <Card title="Encrypted policy evaluation" subtitle="Evaluated by VeilPolicyEngine over encrypted state — never in plaintext">
+   194→                <div className="stack-3">
+   195→                  {[batch.budgetCheck, batch.limitCheck].map((c, i) => (
+   196→                    <div key={i} className="row" style={{ alignItems: "flex-start", gap: 12, border: "1px solid var(--border)", borderRadius: "var(--r-md)", padding: "12px 14px" }}>
+   197→                      <span style={{ color: c.passed ? "var(--verified)" : "var(--critical)", flex: "none", marginTop: 2 }}>
+   198→                        {c.passed ? <IconCheck size={17} /> : <IconX size={17} />}
+   199→                      </span>
+   200→                      <div style={{ minWidth: 0 }}>
+   201→                        <div className="row-wrap" style={{ gap: 8 }}>
+   202→                          <span style={{ fontWeight: 700, fontSize: 12.5 }}>{c.rule}</span>
+   203→                          <Badge variant={c.passed ? "verified" : "critical"}>{c.passed ? "SATISFIED" : "VIOLATED"}</Badge>
+   204→                          <Badge variant="fhe">on encrypted values</Badge>
+   205→                          <SimBadge />
+   206→                        </div>
+   207→                        <code className="mono" style={{ display: "inline-block", fontSize: 11.5, color: "var(--iris)", marginTop: 6 }}>{c.expression}</code>
+   208→                        <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>{c.detail}</div>
+   209→                      </div>
+   210→                    </div>
+   211→                  ))}
+   212→                </div>
+   213→              </Card>
+   214→            ) : null}
+   215→
+   216→            {/* Approvals */}
+   217→            <Card title="Approval workflow" subtitle="Multi-party authorization — 2-of-2 authorized officers">
+   218→              {approval ? (
+   219→                <div className="stack-3">
+   220→                  <div className="spread">
+   221→                    <div>
+   222→                      <div style={{ fontWeight: 700, fontSize: 13 }}>{approval.title}</div>
+   223→                      <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{approval.context}</div>
+   224→                    </div>
+   225→                    <Badge variant={approval.status === "approved" ? "verified" : approval.status === "rejected" ? "critical" : "warning"} pulse={approval.status === "pending"}>
+   226→                      {approval.status.toUpperCase()}
+   227→                    </Badge>
+   228→                  </div>
+   229→                  <div className="row-wrap">
+   230→                    {["Sofia Alvarez", "Jonas Weber"].map((name, i) => {
+   231→                      const d = approval.decisions.find((x) => x.name === name);
+   232→                      return (
+   233→                        <span key={name} className="tag" style={{ borderColor: d ? "var(--border-verified)" : undefined }}>
+   234→                          {d ? <IconCheck size={12} style={{ color: "var(--verified)" }} /> : <IconUsers size={12} />}
+   235→                          {name} · {d ? d.decision : "awaiting"}
+   236→                        </span>
+   237→                      );
+   238→                    })}
+   239→                    <Badge variant="default">{approval.decisions.length}/{approval.requiredCount} collected</Badge>
+   240→                  </div>
+   241→                  {approval.status === "pending" ? (
+   242→                    <div className="row" style={{ gap: 8 }}>
+   243→                      <button className="btn sm verified" onClick={() => actions.decideApproval(approval.id, "approved")}>Approve (as {ws.currentUser.name.split(" ")[0]})</button>
+   244→                      <button className="btn sm danger" onClick={() => actions.decideApproval(approval.id, "rejected", "Rejected from Payroll Studio")}>Reject</button>
+   245→                      <span style={{ fontSize: 11, color: "var(--text-faint)" }}>Expires {fmtDateTime(approval.expiresAt)} — expiry invalidates execution authorization.</span>
+   246→                    </div>
+   247→                  ) : null}
+   248→                </div>
+   249→              ) : (
+   250→                <Empty
+   251→                  icon={<IconApprovalsGlyph />}
+   252→                  title="No approval request yet"
+   253→                  body="Encrypt the batch and satisfy the encrypted budget policy first — approvals are only requested for policy-compliant batches."
+   254→                />
+   255→              )}
+   256→            </Card>
+   257→
+   258→            {/* Entries */}
+   259→            <Card title={`Entries (${batch.entries.length})`} subtitle="Individual compensation exists only as encrypted references in this interface">
+   260→              {batch.entries.length === 0 ? (
+   261→                <Empty icon={<IconPayroll size={22} />} title="Empty batch" body="Add contributors to the directory, then create a period batch." />
+   262→              ) : (
+   263→                <div style={{ maxHeight: 380, overflowY: "auto" }}>
+   264→                  <table className="tbl">
+   265→                    <thead><tr><th>Contributor</th><th>Team</th><th>Wallet</th><th>Compensation</th></tr></thead>
+   266→                    <tbody>
+   267→                      {batch.entries.map((e) => (
+   268→                        <tr key={e.id}>
+   269→                          <td style={{ fontWeight: 600 }}>{e.contributorName}</td>
+   270→                          <td style={{ color: "var(--text-muted)" }}>{e.team}</td>
+   271→                          <td className="mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{e.contributorId}</td>
+   272→                          <td><EncCell encRef={e.encRef} /></td>
+   273→                        </tr>
+   274→                      ))}
+   275→                    </tbody>
+   276→                  </table>
+   277→                </div>
+   278→              )}
+   279→            </Card>
+   280→
+   281→            {/* Evidence */}
+   282→            {batch.evidence.length > 0 ? (
+   283→              <Card title="Execution evidence" subtitle="Verifiable record without unnecessary disclosure of sensitive values" accent>
+   284→                <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+   285→                  {batch.evidence.map((ev, i) => (
+   286→                    <div key={i} className="row" style={{ alignItems: "flex-start", gap: 10, border: "1px solid var(--border)", borderRadius: "var(--r-md)", padding: "10px 12px" }}>
+   287→                      <IconProof size={15} style={{ color: "var(--iris)", flex: "none", marginTop: 2 }} />
+   288→                      <div style={{ minWidth: 0 }}>
+   289→                        <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>{ev.label}</div>
+   290→                        <div className="mono" style={{ fontSize: 11.5, wordBreak: "break-all" }}>{ev.value}</div>
+   291→                        <div className="row mt-2" style={{ gap: 6 }}>
+   292→                          <Badge variant="default">{ev.kind}</Badge>
+   293→                          {ev.simulated ? <SimBadge /> : <Badge variant="verified">organizational record</Badge>}
+   294→                        </div>
+   295→                      </div>
+   296→                    </div>
+   297→                  ))}
+   298→                </div>
+   299→              </Card>
+   300→            ) : null}
+   301→
+   302→            {/* History timeline */}
+   303→            {stateTimeline.length > 0 ? (
+   304→              <Card title="State history" subtitle="Appendix of every state transition with attribution">
+   305→                <Timeline items={stateTimeline} />
+   306→              </Card>
+   307→            ) : null}
+   308→          </div>
+   309→        </div>
+   310→      )}
+   311→
+   312→      {tab === "contributors" && (
+   313→        <Card
+   314→          title="Contributor directory"
+   315→          subtitle="Compensation values are stored as encrypted references — the platform never persists plaintext compensation in unnecessary services"
+   316→          actions={
+   317→            <>
+   318→              <button className="btn ghost sm" onClick={() => setCsvOpen(true)}><IconUpload size={14} /> Import CSV</button>
+   319→              <button className="btn primary sm" onClick={() => setAddContribOpen(true)}><IconPlus size={14} /> Add contributor</button>
+   320→            </>
+   321→          }
+   322→        >
+   323→          <div style={{ maxHeight: 620, overflowY: "auto" }}>
+   324→            <table className="tbl">
+   325→              <thead><tr><th>Contributor</th><th>Team</th><th>Wallet (simulated)</th><th>Compensation</th><th>Status</th></tr></thead>
+   326→              <tbody>
+   327→                {state.contributors.map((c) => (
+   328→                  <tr key={c.id}>
+   329→                    <td style={{ fontWeight: 600 }}>{c.name}</td>
+   330→                    <td style={{ color: "var(--text-muted)" }}>{c.team}</td>
+   331→                    <td className="mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{c.wallet.slice(0, 10)}…{c.wallet.slice(-4)}</td>
+   332→                    <td><EncCell encRef={c.encRef} /></td>
+   333→                    <td><Badge variant={c.active ? "verified" : "default"}>{c.active ? "active" : "inactive"}</Badge></td>
+   334→                  </tr>
+   335→                ))}
+   336→              </tbody>
+   337→            </table>
+   338→          </div>
+   339→        </Card>
+   340→      )}
+   341→
+   342→      {tab === "how" && (
+   343→        <div className="stack-4 mt-4">
+   344→          <Card title="What is actually encrypted" subtitle="Precision over marketing — the core VEILORA distinction">
+   345→            <div className="stack-3" style={{ fontSize: 13 }}>
+   346→              {[
+   347→                ["Encrypted", "Compensation amounts, batch totals, budget values, sealed comparisons — computed via FHE ops (FHE.sum, FHE.le) over fhEVM encrypted state.", "verified"],
+   348→                ["Restricted disclosure", "Aggregates and individual values only reach authorized officers/auditors through explicit disclosure grants. Every grant, denial and decryption is recorded.", "info"],
+   349→                ["Public by design", "Contract addresses, transaction timing, gas usage, settlement references and wallet metadata remain observable on-chain. Documented, not hidden.", "warning"],
+   350→                ["Sandbox honesty", "This preview performs AES-256-GCM via WebCrypto to demonstrate the confidential input flow. It is NOT homomorphic. Production targets the Zama fhEVM client SDK and encrypted contracts on BNB testnet.", "sim"],
+   351→              ].map(([t, d, v]) => (
+   352→                <div key={t} className="row" style={{ alignItems: "flex-start", gap: 12 }}>
+   353→                  <Badge variant={v as "verified"}>{t}</Badge>
+   354→                  <span style={{ color: "var(--text-secondary)" }}>{d}</span>
+   355→                </div>
+   356→              ))}
+   357→            </div>
+   358→          </Card>
+   359→          <Card title="Judging-critical sequence" subtitle="What the guided demo walks through end-to-end">
+   360→            <div className="stack-2" style={{ fontSize: 12.5 }}>
+   361→              {["Create organization + connect authorized wallet", "Configure encrypted treasury + budget", "Input confidential compensation values", "Encrypt client-side (Zama SDK in production)", "Submit to deployed BNB testnet contracts", "Perform actual FHE operations (budget + caps)", "Collect 2-of-2 officer approvals", "Execute the supported settlement flow", "Record transaction evidence", "Demonstrate authorized disclosure AND unauthorized denial"].map((s, i) => (
+   362→                <div key={i} className="row" style={{ gap: 10 }}>
+   363→                  <span className="num" style={{ color: "var(--iris)", width: 22 }}>{String(i + 1).padStart(2, "0")}</span>
+   364→                  <span style={{ color: "var(--text-secondary)" }}>{s}</span>
+   365→                </div>
+   366→              ))}
+   367→            </div>
+   368→          </Card>
+   369→        </div>
+   370→      )}
+   371→
+   372→      {/* New batch modal */}
+   373→      <Modal open={newBatchOpen} onClose={() => setNewBatchOpen(false)} title="Create payroll batch" subtitle="Entries are drawn from the contributor directory when the period opens">
+   374→        <div className="stack-3">
+   375→          <Field label="Period"><input className="input" value={newPeriod} onChange={(e) => setNewPeriod(e.target.value)} /></Field>
+   376→          <button className="btn primary" onClick={() => { const id = actions.createBatch(newPeriod); setSelectedBatch(id); setTab("batches"); setNewBatchOpen(false); }}>
+   377→            Create draft batch
+   378→          </button>
+   379→          <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>New batches start empty (DRAFT). The December 2026 seed batch already contains 24 entries.</div>
+   380→        </div>
+   381→      </Modal>
+   382→
+   383→      {/* Add contributor modal */}
+   384→      <Modal open={addContribOpen} onClose={() => setAddContribOpen(false)} title="Add contributor" subtitle="Compensation is captured for encryption — never stored as plaintext">
+   385→        <div className="stack-3">
+   386→          <div className="grid" style={{ gridTemplateColumns: "2fr 1fr" }}>
+   387→            <Field label="Name"><input className="input" value={contrib.name} onChange={(e) => setContrib({ ...contrib, name: e.target.value })} placeholder="Full name" /></Field>
+   388→            <Field label="Team">
+   389→              <select className="select" value={contrib.team} onChange={(e) => setContrib({ ...contrib, team: e.target.value })}>
+   390→                {["Engineering", "Design", "Research", "Operations", "Security", "Community", "Infrastructure"].map((t) => <option key={t}>{t}</option>)}
+   391→              </select>
+   392→            </Field>
+   393→          </div>
+   394→          <div className="grid grid2b">
+   395→            <Field label="Compensation (USD / month)" hint="Encrypted client-side at batch creation."><input className="input num" type="number" value={contrib.compUsd} onChange={(e) => setContrib({ ...contrib, compUsd: Number(e.target.value) })} /></Field>
+   396→            <Field label="Wallet (optional)"><input className="input mono" value={contrib.wallet} onChange={(e) => setContrib({ ...contrib, wallet: e.target.value })} placeholder="0x… (auto)" /></Field>
+   397→          </div>
+   398→          <button className="btn primary" disabled={!contrib.name || contrib.compUsd <= 0} onClick={() => { actions.addContributor(contrib); setContrib({ name: "", team: "Engineering", wallet: "", compUsd: 3000 }); setAddContribOpen(false); }}>
+   399→            Add to directory
+   400→          </button>
+   401→        </div>
+   402→      </Modal>
+   403→
+   404→      {/* CSV import modal */}
+   405→      <Modal open={csvOpen} onClose={() => setCsvOpen(false)} title="Import contributors from CSV" subtitle="Validation, duplicate detection and preview before anything is committed" wide>
+   406→        <div className="stack-3">
+   407→          <Field label="CSV content" hint="Format: name, team, compensation — one contributor per line.">
+   408→            <textarea
+   409→              className="textarea mono"
+   410→              rows={7}
+   411→              value={csvText}
+   412→              onChange={(e) => setCsvText(e.target.value)}
+   413→              placeholder={"Grace Hopper, Research, 4100\nAlan Turing, Engineering, 3900"}
+   414→            />
+   415→          </Field>
+   416→          <div className="row" style={{ gap: 8 }}>
+   417→            <button className="btn ghost sm" onClick={() => parseCsv(csvText)} disabled={!csvText.trim()}>
+   418→              <IconEyeOff size={13} /> Validate & preview
+   419→            </button>
+   420→            {preview ? (
+   421→              <button className="btn primary sm" onClick={() => { const s = actions.importContributors(preview.rows); setCsvOpen(false); setPreview(null); setCsvText(""); if (s.added > 0) setTab("contributors"); }}>
+   422→                Import {preview.rows.length - preview.dupes.length} valid rows
+   423→              </button>
+   424→            ) : null}
+   425→          </div>
+   426→          {preview ? (
+   427→            <div className="stack-2">
+   428→              <div className="row-wrap" style={{ gap: 8 }}>
+   429→                <Badge variant="info">{preview.rows.length} parsed</Badge>
+   430→                {preview.dupes.length > 0 ? <Badge variant="warning">{preview.dupes.length} duplicates skipped</Badge> : <Badge variant="verified">0 duplicates</Badge>}
+   431→                {preview.errors.length > 0 ? <Badge variant="critical">{preview.errors.length} errors</Badge> : <Badge variant="verified">0 errors</Badge>}
+   432→              </div>
+   433→              {preview.errors.map((e, i) => <div key={i} style={{ fontSize: 11.5, color: "var(--critical)" }}>⚠ {e}</div>)}
+   434→              {preview.dupes.map((d, i) => <div key={i} style={{ fontSize: 11.5, color: "var(--warning)" }}>↷ duplicate: {d}</div>)}
+   435→              <div style={{ maxHeight: 200, overflowY: "auto", border: "1px solid var(--border)", borderRadius: "var(--r-md)" }}>
+   436→                <table className="tbl">
+   437→                  <thead><tr><th>Name</th><th>Team</th><th className="right">Comp reference</th></tr></thead>
+   438→                  <tbody>
+   439→                    {preview.rows.map((r, i) => (
+   440→                      <tr key={i} style={{ opacity: preview.dupes.includes(r.name) ? 0.45 : 1 }}>
+   441→                        <td>{r.name}</td><td style={{ color: "var(--text-muted)" }}>{r.team}</td><td className="right num">{fmtUsd(r.compUsd)}</td>
+   442→                      </tr>
+   443→                    ))}
+   444→                  </tbody>
+   445→                </table>
+   446→              </div>
+   447→            </div>
+   448→          ) : null}
+   449→        </div>
+   450→      </Modal>
+   451→
+   452→    </div>
+   453→  );
+   454→}
+   455→
+   456→function IconApprovalsGlyph() {
+   457→  return <IconLock size={22} />;
+   458→}
+   459→

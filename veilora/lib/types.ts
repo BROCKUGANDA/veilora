@@ -321,6 +321,8 @@ export interface Prefs {
   sound: boolean;
   haptics: boolean;
   compact: boolean;
+  /** privacy veil — blur every encrypted reference until hover/tap */
+  veil: boolean;
 }
 
 export interface WalletState {

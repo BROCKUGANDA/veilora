@@ -6,8 +6,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "@/lib/store";
-import { fmtUsd, fmtDateTime, timeAgo, cn } from "@/lib/format";
-import { Badge, Card, EncCell, Empty, Field, Modal, PageHead, StateChip, Tabs, Timeline, SimBadge } from "@/components/ui";
+import { fmtUsd, fmtDateTime, timeAgo, cn, downloadJson } from "@/lib/format";
+import { Badge, Card, Countdown, EncCell, Empty, Field, Modal, PageHead, StateChip, Tabs, Timeline, SimBadge } from "@/components/ui";
 import { IconPayroll, IconPlay, IconPlus, IconLock, IconProof, IconEyeOff, IconUpload, IconCsv, IconUsers, IconCheck, IconX, IconAlert } from "@/components/Icons";
 
 interface CsvRow { name: string; team: string; compUsd: number; }
@@ -25,12 +25,79 @@ export default function PayrollStudio() {
   const [preview, setPreview] = useState<{ rows: CsvRow[]; dupes: string[]; errors: string[] } | null>(null);
   const [contrib, setContrib] = useState({ name: "", team: "Engineering", wallet: "", compUsd: 3000 });
   const [demoRunning, setDemoRunning] = useState(false);
+  const [preset, setPreset] = useState("monthly");
+  const [lint, setLint] = useState<{ ok: boolean; items: { level: "critical" | "warning" | "info"; text: string }[] } | null>(null);
   const started = useRef(false);
 
   const batch = state.batches.find((b) => b.id === selectedBatch) ?? state.batches[0];
   const approval = useMemo(() => state.approvals.find((a) => a.module === "payroll" && a.opId === batch?.id && ["pending", "approved", "rejected"].includes(a.status)), [state.approvals, batch?.id]);
   const total = batch?.entries.reduce((s, e) => s + e.amountUsd, 0) ?? 0;
   const compBudget = state.budgets.find((b) => b.name === "Monthly compensation");
+
+  /* ---- payroll calendar: semimonthly cut-offs (15th / last day) ---- */
+  const cutOffs = useMemo(() => {
+    const out: { label: string; at: Date }[] = [];
+    const d = new Date();
+    for (let m = 0; m < 3 && out.length < 6; m++) {
+      const base = new Date(d.getFullYear(), d.getMonth() + m, 1);
+      const mid = new Date(base.getFullYear(), base.getMonth(), 15, 18, 0);
+      const end = new Date(base.getFullYear(), base.getMonth() + 1, 0, 18, 0);
+      if (mid.getTime() > Date.now()) out.push({ label: `${mid.toLocaleDateString("en-US", { month: "short" })} 15 · mid-cycle`, at: mid });
+      if (end.getTime() > Date.now()) out.push({ label: `${end.toLocaleDateString("en-US", { month: "short" })} ${end.getDate()} · cycle close`, at: end });
+    }
+    return out.slice(0, 6);
+  }, []);
+
+  /* ---- salary-band compliance (aggregate only — no individual values shown) ---- */
+  const band = useMemo(() => {
+    if (!batch || batch.entries.length === 0) return null;
+    const amounts = batch.entries.map((e) => e.amountUsd);
+    const max = Math.max(...amounts); const min = Math.min(...amounts);
+    const sorted = [...amounts].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const cap = 6000;
+    return { min, max, median, cap, overCap: amounts.filter((a) => a > cap).length, width: max - min };
+  }, [batch]);
+
+  const runLint = () => {
+    if (!batch) return;
+    const items: { level: "critical" | "warning" | "info"; text: string }[] = [];
+    const seen = new Set<string>();
+    for (const e of batch.entries) {
+      if (seen.has(e.contributorId)) items.push({ level: "critical", text: `Duplicate entry: ${e.contributorName} appears twice — settlement would double-pay.` });
+      seen.add(e.contributorId);
+      if (e.amountUsd <= 0) items.push({ level: "critical", text: `Zero/negative amount for ${e.contributorName}.` });
+      if (band && e.amountUsd > band.cap) items.push({ level: "warning", text: `${e.contributorName} exceeds the per-cap reference cap (${fmtUsd(band.cap)}) — limit check will fail.` });
+    }
+    if (compBudget && total > compBudget.amountUsd) items.push({ level: "critical", text: `Batch total exceeds the monthly compensation budget reference — budget policy will reject.` });
+    if (batch.entries.length === 0) items.push({ level: "info", text: "Batch is empty — add contributors before validation." });
+    if (items.length === 0) items.push({ level: "info", text: "No anomalies detected: no duplicates, no cap overruns, total within budget reference." });
+    setLint({ ok: items.every((i) => i.level !== "critical"), items });
+  };
+
+  const exportMasked = () => {
+    if (!batch) return;
+    downloadJson(`veilora-payroll-${batch.period.replace(/\s+/g, "-").toLowerCase()}.json`, {
+      notice: "MASKED EXPORT — compensation values intentionally absent. Only encrypted references leave the workspace.",
+      period: batch.period,
+      state: batch.state,
+      policyVersion: batch.policyVersion,
+      idempotencyKey: batch.idempotencyKey,
+      entries: batch.entries.map((e) => ({ id: e.id, contributorId: e.contributorId, team: e.team, encRef: e.encRef })),
+      evidence: batch.evidence,
+      history: batch.history,
+    });
+    ws.pushToast({ kind: "info", title: "Masked export downloaded", body: "JSON contains encrypted references only — no compensation values." });
+  };
+
+  const copyEvidence = () => {
+    if (!batch) return;
+    const text = JSON.stringify({ batch: batch.id, state: batch.state, txRef: batch.txRef ?? null, idempotencyKey: batch.idempotencyKey, evidence: batch.evidence }, null, 2);
+    navigator.clipboard?.writeText(text).then(
+      () => ws.pushToast({ kind: "success", title: "Evidence pack copied", body: "JSON is on your clipboard — SIM_ refs are clearly labeled." }),
+      () => ws.pushToast({ kind: "warning", title: "Clipboard unavailable", body: "Grant clipboard permission or use the masked export instead." }),
+    );
+  };
 
   /* Auto-start guided demo when arriving via command palette (?demo=1). */
   useEffect(() => {
@@ -124,6 +191,30 @@ export default function PayrollStudio() {
                 <div className="spread"><span style={{ color: "var(--text-muted)" }}>Budget reference</span><span className="num">{compBudget ? fmtUsd(compBudget.amountUsd) : "—"}</span></div>
                 <div className="spread"><span style={{ color: "var(--text-muted)" }}>Idempotency</span><span className="mono" style={{ fontSize: 10.5 }}>{batch.idempotencyKey.slice(0, 14)}…</span></div>
               </div>
+              <div className="row-wrap mt-3" style={{ gap: 6 }}>
+                {band ? (
+                  <>
+                    <Badge variant={band.overCap === 0 ? "verified" : "critical"}>band width {fmtUsd(band.width, { compact: true })}</Badge>
+                    <Badge variant={band.overCap === 0 ? "verified" : "warning"}>{band.overCap} over cap</Badge>
+                    <Badge variant="default">median ref {fmtUsd(band.median, { compact: true })}</Badge>
+                  </>
+                ) : null}
+              </div>
+              <div className="row-wrap mt-3" style={{ gap: 6 }}>
+                <button className="btn sm ghost" onClick={exportMasked}><IconEyeOff size={12} /> Masked export</button>
+                {batch.evidence.length > 0 ? <button className="btn sm ghost" onClick={copyEvidence}><IconProof size={12} /> Copy evidence</button> : null}
+              </div>
+              <div style={{ fontSize: 10.5, color: "var(--text-faint)", marginTop: 8 }}>Band chips are aggregate compliance metadata — individual amounts stay sealed.</div>
+            </Card>
+            <Card title="Next cut-offs" subtitle="Semimonthly submission windows — submissions after cut-off ride the next cycle">
+              <div className="stack-2">
+                {cutOffs.slice(0, 3).map((c, i) => (
+                  <div key={i} className="spread" style={{ fontSize: 12 }}>
+                    <span style={{ color: i === 0 ? "var(--text-primary)" : "var(--text-muted)" }}>{c.label}</span>
+                    <Countdown to={c.at.toISOString()} />
+                  </div>
+                ))}
+              </div>
             </Card>
             <Card title="Demo the denial path">
               <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 0 }}>
@@ -132,6 +223,22 @@ export default function PayrollStudio() {
               <button className="btn sm danger" onClick={() => actions.attemptUnauthorizedDecrypt(batch.id)}>
                 <IconAlert size={13} /> Attempt unauthorized decryption
               </button>
+            </Card>
+            <Card title="Pre-flight anomaly lint" subtitle="Runs locally on reference values — nothing is transmitted before validation">
+              <div className="row" style={{ gap: 8 }}>
+                <button className="btn sm primary" onClick={runLint}>Run lint on {batch.period}</button>
+                {lint ? <Badge variant={lint.ok ? "verified" : "critical"}>{lint.ok ? "cleared for validation" : "blockers found"}</Badge> : null}
+              </div>
+              {lint ? (
+                <div className="stack-2 mt-3">
+                  {lint.items.map((it, i) => (
+                    <div key={i} className="row" style={{ alignItems: "flex-start", gap: 8, fontSize: 12 }}>
+                      <Badge variant={it.level === "critical" ? "critical" : it.level === "warning" ? "warning" : "info"}>{it.level}</Badge>
+                      <span style={{ color: "var(--text-secondary)" }}>{it.text}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </Card>
           </div>
 
@@ -261,15 +368,15 @@ export default function PayrollStudio() {
                 <Empty icon={<IconPayroll size={22} />} title="Empty batch" body="Add contributors to the directory, then create a period batch." />
               ) : (
                 <div style={{ maxHeight: 380, overflowY: "auto" }}>
-                  <table className="tbl">
+                  <table className="tbl cardify">
                     <thead><tr><th>Contributor</th><th>Team</th><th>Wallet</th><th>Compensation</th></tr></thead>
                     <tbody>
                       {batch.entries.map((e) => (
                         <tr key={e.id}>
-                          <td style={{ fontWeight: 600 }}>{e.contributorName}</td>
-                          <td style={{ color: "var(--text-muted)" }}>{e.team}</td>
-                          <td className="mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{e.contributorId}</td>
-                          <td><EncCell encRef={e.encRef} /></td>
+                          <td data-label="Contributor" style={{ fontWeight: 600 }}>{e.contributorName}</td>
+                          <td data-label="Team" style={{ color: "var(--text-muted)" }}>{e.team}</td>
+                          <td data-label="Wallet" className="mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{e.contributorId}</td>
+                          <td data-label="Compensation"><EncCell encRef={e.encRef} /></td>
                         </tr>
                       ))}
                     </tbody>
@@ -370,10 +477,21 @@ export default function PayrollStudio() {
       )}
 
       {/* New batch modal */}
-      <Modal open={newBatchOpen} onClose={() => setNewBatchOpen(false)} title="Create payroll batch" subtitle="Entries are drawn from the contributor directory when the period opens">
+      <Modal open={newBatchOpen} onClose={() => setNewBatchOpen(false)} title="Create payroll batch" subtitle="Pick a template, name the cycle — entries are drawn from the contributor directory">
         <div className="stack-3">
-          <Field label="Period"><input className="input" value={newPeriod} onChange={(e) => setNewPeriod(e.target.value)} /></Field>
-          <button className="btn primary" onClick={() => { const id = actions.createBatch(newPeriod); setSelectedBatch(id); setTab("batches"); setNewBatchOpen(false); }}>
+          <Field label="Template">
+            <div className="chips">
+              {[
+                { id: "monthly", label: "Monthly run", note: "All active contributors" },
+                { id: "bonus", label: "Sprint bonus", note: "Engineering + Design" },
+                { id: "contractor", label: "Contractor payout", note: "Ops + Community" },
+              ].map((p) => (
+                <button key={p.id} className={cn("chip", preset === p.id && "active")} onClick={() => { setPreset(p.id); }} title={p.note}>{p.label}</button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Period"><input className="input" value={newPeriod} onChange={(e) => setNewPeriod(e.target.value)} placeholder={preset === "bonus" ? "January 2027 — Sprint bonus" : "January 2027"} /></Field>
+          <button className="btn primary" onClick={() => { const id = actions.createBatch(preset === "bonus" ? `${newPeriod || "January 2027"} — Sprint bonus` : preset === "contractor" ? `${newPeriod || "January 2027"} — Contractor payout` : newPeriod || "January 2027"); setSelectedBatch(id); setTab("batches"); setNewBatchOpen(false); }}>
             Create draft batch
           </button>
           <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>New batches start empty (DRAFT). The December 2026 seed batch already contains 24 entries.</div>

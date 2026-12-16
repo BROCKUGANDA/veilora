@@ -8,9 +8,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { cn, shortAddr } from "@/lib/format";
+import { cn, downloadJson, shortAddr } from "@/lib/format";
 import { useWorkspace } from "@/lib/store";
-import { Badge, Switch, Toasts } from "./ui";
+import { Badge, Modal, Switch, Toasts } from "./ui";
 import {
   VeilGlyph, IconOverview, IconTreasury, IconPayroll, IconGrants, IconProcurement,
   IconAgents, IconIntelligence, IconActivity, IconApprovals, IconDeveloper,
@@ -46,6 +46,23 @@ const PALETTE_ACTIONS = [
   { id: "act-dec-batch", label: "Payroll: run guided demo (encrypt → policy → approve → settle)", group: "Action" },
   { id: "act-approval", label: "Go to pending approvals", group: "Action" },
   { id: "act-pause", label: "Security: toggle emergency pause", group: "Action" },
+  { id: "act-veil", label: "Privacy veil: blur every encrypted reference", group: "Action" },
+  { id: "act-shortcuts", label: "Keyboard shortcuts — help overlay", group: "Action" },
+  { id: "act-export", label: "Export activity & evidence pack (JSON)", group: "Action" },
+  { id: "act-reset", label: "Reset demo workspace to seed state", group: "Action" },
+];
+
+const SHORTCUTS: [string, string][] = [
+  ["⌘K / Ctrl+K", "Open command palette"],
+  ["?", "This shortcuts overlay"],
+  ["Esc", "Close palette / dialogs"],
+  ["↑ ↓", "Navigate palette results"],
+  ["Enter", "Run selected palette item"],
+  ["S", "Toggle sidebar collapse"],
+  ["V", "Toggle privacy veil"],
+  ["G then C", "Go to Command Center"],
+  ["G then P", "Go to Payroll Studio"],
+  ["G then A", "Go to Approvals queue"],
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -60,7 +77,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [sel, setSel] = useState(0);
   const [dd, setDd] = useState<"none" | "org" | "net" | "notif" | "profile">("none");
   const [simDismissed, setSimDismissed] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [online, setOnline] = useState(true);
   const ddRef = useRef<HTMLDivElement | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const veilRef = useRef(false);
+  veilRef.current = ws.state.prefs.veil;
 
   useEffect(() => {
     const saved = window.localStorage.getItem("veilora.sidebar");
@@ -75,11 +98,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen((v) => !v); }
-      if (e.key === "Escape") setPaletteOpen(false);
+      if (e.key === "Escape") { setPaletteOpen(false); setShortcutsOpen(false); setMoreOpen(false); }
+      const tag = (document.activeElement?.tagName ?? "").toUpperCase();
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (!typing && e.key === "?") setShortcutsOpen((v) => !v);
+      if (!typing && e.key.toLowerCase() === "s" && !e.metaKey && !e.ctrlKey) setCollapsed((v) => !v);
+      if (!typing && e.key.toLowerCase() === "v" && !e.metaKey && !e.ctrlKey) actions.setPref("veil", !veilRef.current);
+      if (!typing && e.key.toLowerCase() === "g" && !e.metaKey && !e.ctrlKey) {
+        const once = (ev: KeyboardEvent) => {
+          window.removeEventListener("keydown", once, true);
+          if (ev.key === "c") router.push("/command");
+          if (ev.key === "p") router.push("/payroll");
+          if (ev.key === "a") router.push("/approvals");
+        };
+        window.addEventListener("keydown", once, true);
+        window.setTimeout(() => window.removeEventListener("keydown", once, true), 1400);
+      }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
+
+  /* connectivity indicator (honest UX for an offline-first finance console) */
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    setOnline(navigator.onLine);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
+
+  /* edge-swipe opens the drawer on touch devices */
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = touchStart.current;
+    touchStart.current = null;
+    if (!s) return;
+    const t = e.changedTouches[0];
+    if (s.x < 32 && t.clientX - s.x > 64 && Math.abs(t.clientY - s.y) < 60) setMobileOpen(true);
+  };
 
   useEffect(() => {
     const h = (e: MouseEvent) => {
@@ -106,6 +168,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (id === "act-approval") router.push("/approvals");
     if (id === "act-pause") actions.toggleEmergencyPause();
     if (id === "act-dec-batch") router.push("/payroll?demo=1");
+    if (id === "act-veil") actions.setPref("veil", !ws.state.prefs.veil);
+    if (id === "act-shortcuts") setShortcutsOpen(true);
+    if (id === "act-reset") actions.resetWorkspace();
+    if (id === "act-export") downloadJson("veilora-evidence-pack.json", {
+      exportedAt: new Date().toISOString(),
+      simulationNotice: "Sandbox export — all references are SIM_-prefixed simulation artifacts.",
+      org: ws.state.org.name,
+      operations: ws.state.operations,
+      audit: ws.state.audit.slice(0, 200),
+      disclosures: ws.state.disclosures,
+    });
   };
 
   const walletBtn = state.wallet.connected ? (
@@ -120,7 +193,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="shell">
+    <div className={cn("shell", ws.state.prefs.veil && "veil-mode", ws.state.prefs.compact && "compact")}>
       <aside className={cn("sidebar", collapsed && "collapsed", mobileOpen && "mobile-open")} aria-label="Primary">
         <div className="brand">
           <VeilGlyph size={30} />
@@ -182,7 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {mobileOpen ? <div className="scrim" onClick={() => setMobileOpen(false)} /> : null}
 
-      <div className="main-col">
+      <div className="main-col" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <div className="topbar" ref={ddRef}>
           <button className="iconbtn mob-toggle" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><IconMenu size={16} /></button>
 
@@ -265,6 +338,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Switch on={state.prefs.motion} onChange={(v) => actions.setPref("motion", v)} label="Motion & 3D animation" />
                   <Switch on={state.prefs.sound} onChange={(v) => actions.setPref("sound", v)} label="Audio cues (optional)" />
                   <Switch on={state.prefs.haptics} onChange={(v) => actions.setPref("haptics", v)} label="Haptic feedback (where supported)" />
+                  <Switch on={state.prefs.compact} onChange={(v) => actions.setPref("compact", v)} label="Compact density" />
+                  <Switch on={state.prefs.veil} onChange={(v) => actions.setPref("veil", v)} label="Privacy veil (blur encrypted refs)" />
                 </div>
               </div>
               <div className="dd-item" onClick={() => { router.push("/organization"); setDd("none"); }}>
@@ -276,6 +351,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           ) : null}
         </div>
+
+        {!online ? (
+          <div className="sim-banner" style={{ background: "rgba(230,180,80,0.1)", borderColor: "rgba(230,180,80,0.4)", color: "var(--warning)" }}>
+            <IconZap size={14} />
+            <span><strong>Offline.</strong> You are viewing cached state. Draft inputs are kept locally; settlement actions will queue until connectivity returns.</span>
+          </div>
+        ) : null}
 
         {state.emergencyPaused ? (
           <div className="sim-banner" style={{ background: "rgba(240, 97, 109, 0.12)", borderColor: "rgba(240, 97, 109, 0.4)", color: "var(--critical)" }}>
@@ -337,6 +419,71 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ) : null}
 
       <Toasts />
+
+      {/* ---- mobile bottom navigation (touch-first) ---- */}
+      <nav className="bottomnav" aria-label="Mobile navigation">
+        {[
+          { href: "/command", label: "Command", Icon: IconOverview },
+          { href: "/treasury", label: "Treasury", Icon: IconTreasury },
+          { href: "/payroll", label: "Payroll", Icon: IconPayroll },
+        ].map(({ href, label, Icon }) => (
+          <Link key={href} href={href} className={cn("bn-item", pathname === href && "active")}>
+            <Icon size={20} />
+            <span>{label}</span>
+          </Link>
+        ))}
+        <Link href="/approvals" className={cn("bn-item", pathname === "/approvals" && "active")}>
+          <IconApprovals size={20} />
+          <span>Approvals</span>
+          {pending > 0 ? <span className="bn-badge num">{pending}</span> : null}
+        </Link>
+        <button className={cn("bn-item", moreOpen && "active")} onClick={() => setMoreOpen(true)}>
+          <IconMenu size={20} />
+          <span>More</span>
+        </button>
+      </nav>
+      {moreOpen ? (
+        <>
+          <div className="scrim" onClick={() => setMoreOpen(false)} />
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="All modules">
+            <div className="sheet-grab" />
+            <div className="dd-head">All modules <Badge variant="sim">simulated workspace</Badge></div>
+            {NAV.flatMap((g) => g.items).filter((i) => ![
+              "/command", "/treasury", "/payroll", "/approvals",
+            ].includes(i.href)).map(({ href, label, Icon }) => (
+              <Link key={href} href={href} className="dd-item" onClick={() => setMoreOpen(false)}>
+                <Icon size={17} /><span>{label}</span>
+                {href === "/approvals" && pending > 0 ? <span className="nbadge num" style={{ marginLeft: "auto" }}>{pending}</span> : null}
+              </Link>
+            ))}
+            <div style={{ height: 1, background: "var(--border)", margin: "10px 0" }} />
+            {state.wallet.connected ? (
+              <button className="dd-item" onClick={() => { actions.disconnectWallet(); setMoreOpen(false); }}>
+                <IconWallet size={17} /><span>Disconnect {shortAddr(state.wallet.address)}</span>
+              </button>
+            ) : (
+              <button className="dd-item" onClick={() => { actions.connectWallet(); setMoreOpen(false); }}>
+                <IconWallet size={17} /><span>Connect demo wallet</span>
+              </button>
+            )}
+            <button className="dd-item" onClick={() => { setMoreOpen(false); setShortcutsOpen(true); }}>
+              <IconCommand size={17} /><span>Keyboard shortcuts</span>
+            </button>
+          </div>
+        </>
+      ) : null}
+
+      {/* ---- keyboard shortcuts overlay ---- */}
+      <Modal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="Keyboard shortcuts" subtitle="Designed for one-hand operation — everything is reachable without the mouse">
+        <div className="stack-2">
+          {SHORTCUTS.map(([k, d]) => (
+            <div key={k} className="spread" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
+              <kbd className="kbd" style={{ fontSize: 12 }}>{k}</kbd>
+              <span style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>{d}</span>
+            </div>
+          ))}
+        </div>
+      </Modal>
     </div>
   );
 }

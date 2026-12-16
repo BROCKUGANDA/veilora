@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtDate, fmtDateTime, shortAddr, cn } from "@/lib/format";
-import { Badge, Card, Field, Modal, PageHead, Switch } from "@/components/ui";
+import { Badge, Card, Drawer, Field, KV, Modal, PageHead, Switch } from "@/components/ui";
 import { ALL_ROLES } from "@/lib/types";
 import { ROLE_PERMISSIONS } from "@/lib/data";
 import { IconOrganization, IconPlus, IconShield, IconAlert, IconRefresh, IconLock, IconUsers } from "@/components/Icons";
+import type { Member } from "@/lib/types";
 
 export default function OrganizationPage() {
   const ws = useWorkspace();
@@ -15,6 +16,9 @@ export default function OrganizationPage() {
   const [inv, setInv] = useState({ name: "", email: "", role: "Approver" as (typeof ALL_ROLES)[number] });
   const [confirmPause, setConfirmPause] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [profile, setProfile] = useState<Member | null>(null);
+
+  const memberActivity = (m: Member) => state.audit.filter((a) => a.actor === m.name).slice(0, 6);
 
   return (
     <div className="page">
@@ -33,12 +37,12 @@ export default function OrganizationPage() {
                 <thead><tr><th>Member</th><th>Role</th><th>Wallet</th><th>Joined</th><th>Status</th><th className="right">Manage</th></tr></thead>
                 <tbody>
                   {state.members.map((m) => (
-                    <tr key={m.id}>
-                      <td>
+                    <tr key={m.id} onClick={() => setProfile(m)} style={{ cursor: "pointer" }}>
+                      <td data-label="Member">
                         <div style={{ fontWeight: 600 }}>{m.name}</div>
                         <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{m.email}</div>
                       </td>
-                      <td>
+                      <td data-label="Role" onClick={(e) => e.stopPropagation()}>
                         <select
                           className="select"
                           style={{ width: 220, padding: "5px 26px 5px 9px", fontSize: 12 }}
@@ -49,10 +53,10 @@ export default function OrganizationPage() {
                           {ALL_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                         </select>
                       </td>
-                      <td className="mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{shortAddr(m.wallet)}</td>
-                      <td className="num" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{fmtDate(m.joinedAt)}</td>
-                      <td><Badge variant={m.status === "active" ? "verified" : m.status === "invited" ? "info" : "critical"}>{m.status}</Badge></td>
-                      <td className="right">
+                      <td data-label="Wallet" className="mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{shortAddr(m.wallet)}</td>
+                      <td data-label="Joined" className="num" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{fmtDate(m.joinedAt)}</td>
+                      <td data-label="Status"><Badge variant={m.status === "active" ? "verified" : m.status === "invited" ? "info" : "critical"}>{m.status}</Badge></td>
+                      <td data-label="Manage" className="right" onClick={(e) => e.stopPropagation()}>
                         {m.role === "Organization owner" ? (
                           <Badge variant="default">protected</Badge>
                         ) : m.status === "suspended" ? (
@@ -205,6 +209,45 @@ export default function OrganizationPage() {
           <button className="btn danger sm" onClick={() => { actions.resetWorkspace(); setConfirmReset(false); }}>Reset</button>
         </div>
       </Modal>
+
+      {/* member profile drawer */}
+      <Drawer open={profile !== null} onClose={() => setProfile(null)} title={profile?.name ?? ""} subtitle={profile?.role}>
+        {profile ? (
+          <div className="stack-3">
+            <div className="row" style={{ gap: 12 }}>
+              <span className="orgmark" style={{ width: 44, height: 44, borderRadius: 12, fontSize: 16 }}>{profile.name.split(" ").map((s) => s[0]).slice(0, 2).join("")}</span>
+              <div>
+                <Badge variant={profile.status === "active" ? "verified" : profile.status === "invited" ? "info" : "critical"}>{profile.status}</Badge>
+                <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>Joined {fmtDate(profile.joinedAt)}</div>
+              </div>
+            </div>
+            <KV rows={[
+              ["Email", profile.email],
+              ["Wallet", <span key="w" className="mono" style={{ fontSize: 11.5 }}>{shortAddr(profile.wallet, 10, 8)}</span>],
+              ["Role permissions", <span key="p" style={{ fontSize: 11.5 }}>{(ROLE_PERMISSIONS.find((rp) => rp.role === profile.role)?.permissions ?? []).length} scopes</span>],
+              ["Audit events", <span key="a" className="num">{state.audit.filter((a) => a.actor === profile.name).length}</span>],
+            ]} />
+            <div className="panel-title">Recent attributed activity</div>
+            {memberActivity(profile).map((a) => (
+              <div key={a.id} style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8, fontSize: 12 }}>
+                <div className="row-wrap" style={{ gap: 6 }}>
+                  <span className="mono" style={{ fontSize: 11, color: "var(--iris)" }}>{a.action}</span>
+                  <Badge variant={a.classification === "ENCRYPTED" ? "encrypted" : a.classification === "RESTRICTED" ? "warning" : "public"} style={{ fontSize: 9 }}>{a.classification}</Badge>
+                </div>
+                <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 2 }}>{a.detail}</div>
+                <div style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{fmtDateTime(a.at)}</div>
+              </div>
+            ))}
+            {memberActivity(profile).length === 0 ? <div style={{ fontSize: 12, color: "var(--text-muted)" }}>No attributed events in the current trail.</div> : null}
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn sm ghost" onClick={() => setProfile(null)}>Close</button>
+              {profile.role !== "Organization owner" && profile.status !== "suspended" ? (
+                <button className="btn sm danger" onClick={() => { actions.setMemberStatus(profile.id, "suspended"); setProfile(null); }}>Suspend member</button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </Drawer>
 
     </div>
   );

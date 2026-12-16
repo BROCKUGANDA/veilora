@@ -128,3 +128,18 @@ export function Gauge({ value, max, label, sub }: { value: number; max: number; 
     </div>
   );
 }
+
+/** 24-column histogram — encrypted-ops volume per hour. */
+export function Histogram({ data, labels, color = "#8B5CF6", height = 90 }: { data: number[]; labels?: string[]; color?: string; height?: number }) {
+  const max = Math.max(...data, 1);
+  return (
+    <div className="histo" style={{ height }} role="img" aria-label="Histogram of encrypted operations by hour">
+      {data.map((v, i) => (
+        <div key={i} className="histo-col" title={labels ? `${labels[i]}: ${v}` : `${v}`}>
+          <i style={{ height: `${Math.max(3, (v / max) * (height - 22))}px`, background: v === max ? "var(--verified)" : color }} />
+          {labels && (i % 4 === 0 || i === data.length - 1) ? <span className="num">{labels[i]}</span> : <span className="num" style={{ visibility: "hidden" }}>0</span>}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -1,18 +1,46 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useWorkspace } from "@/lib/store";
-import { fmtUsd, timeAgo, fmtDateTime } from "@/lib/format";
-import { Badge, Card, PageHead, SimBadge, StateChip } from "@/components/ui";
-import { Donut, Bars, Sparkline } from "@/components/charts";
-import { IconLock, IconEyeOff, IconIncident, IconBoundary, IconProof } from "@/components/Icons";
+import { fmtUsd, timeAgo, fmtDateTime, downloadJson } from "@/lib/format";
+import { Badge, Card, Countdown, PageHead, SimBadge, StateChip } from "@/components/ui";
+import { Donut, Bars, Sparkline, Histogram } from "@/components/charts";
+import { IconLock, IconEyeOff, IconIncident, IconBoundary, IconProof, IconDownload } from "@/components/Icons";
 
 export default function PrivacyObservatory() {
-  const { state } = useWorkspace();
+  const { state, actions } = useWorkspace();
+  const [pack, setPack] = useState({ audit: true, evidence: true, disclosures: true, policies: false, payroll: false });
   const policyEvals = state.audit.filter((a) => a.action.includes("policy") || a.action.includes("mandate"));
   const disclosures = state.audit.filter((a) => a.action.includes("disclosure"));
   const denials = state.audit.filter((a) => a.action.includes("denied") || a.action.includes("violation"));
   const encryptedOps = state.operations.length + state.batches.length;
   const settled = state.operations.filter((o) => o.state === "SETTLED").length + state.batches.filter((b) => b.state === "SETTLED").length;
+
+  /* 24h encrypted-ops histogram: deterministic baseline + real audit density */
+  const hourly = useMemo(() => {
+    const nowHour = new Date().getHours();
+    return Array.from({ length: 24 }, (_, i) => {
+      const h = (nowHour - 23 + i + 24) % 24;
+      const base = 2 + Math.round(3 * Math.sin((h - 6) / 3.4) + (h >= 9 && h <= 19 ? 3 : 0));
+      return base + state.audit.filter((a) => new Date(a.at).getHours() === h).length;
+    });
+  }, [state.audit]);
+  const hourLabels = useMemo(() => {
+    const nowHour = new Date().getHours();
+    return Array.from({ length: 24 }, (_, i) => `${(nowHour - 23 + i + 24) % 24}h`);
+  }, []);
+
+  const activeGrants = state.disclosures.filter((d) => d.status === "active");
+
+  const exportPack = () => {
+    const included: Record<string, unknown> = { exportedAt: new Date().toISOString(), org: state.org.name, simulationNotice: "Sandbox compliance export — all settlement references are SIM_-prefixed artifacts." };
+    if (pack.audit) included.audit = state.audit;
+    if (pack.evidence) included.operations = state.operations;
+    if (pack.disclosures) included.disclosures = state.disclosures;
+    if (pack.policies) included.policies = state.policies;
+    if (pack.payroll) included.payrollBatches = state.batches.map((b) => ({ ...b, entries: b.entries.map(({ id, contributorId, team, encRef }) => ({ id, contributorId, team, encRef })) }));
+    downloadJson("veilora-compliance-pack.json", included);
+  };
 
   return (
     <div className="page">
@@ -74,6 +102,14 @@ export default function PrivacyObservatory() {
 
       <div className="grid mt-4 grid2a">
         <div className="stack-4">
+          <Card title="Encrypted-ops volume — last 24h" subtitle="Audit-derived density over a deterministic reference baseline">
+            <Histogram data={hourly} labels={hourLabels} height={110} />
+            <div className="spread mt-3" style={{ fontSize: 11, color: "var(--text-faint)" }}>
+              <span>peak {Math.max(...hourly)} ops · trough {Math.min(...hourly)} ops</span>
+              <SimBadge label="sim density" />
+            </div>
+          </Card>
+
           <Card title="Policy evaluation log" subtitle="Every encrypted rule evaluation is observable without revealing values">
             <div style={{ maxHeight: 320, overflowY: "auto" }}>
               <table className="tbl">
@@ -112,6 +148,64 @@ export default function PrivacyObservatory() {
         </div>
 
         <div className="stack-4">
+          <Card title="Disclosure expiry timeline" subtitle="Active grants live-count down — expiry is enforced prospectively">
+            {activeGrants.length === 0 ? <div style={{ fontSize: 12, color: "var(--text-muted)" }}>No active disclosure grants.</div> : (
+              <div className="stack-3">
+                {activeGrants.slice(0, 5).map((d) => {
+                  const expired = new Date(d.expiresAt).getTime() < Date.now();
+                  return (
+                    <div key={d.id} className="stack-2" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 10 }}>
+                      <div className="spread" style={{ fontSize: 12 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 650 }}>{d.scope}</div>
+                          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{d.grantedTo} · by {d.grantedBy}</div>
+                        </div>
+                        {expired ? <Badge variant="default">expired</Badge> : <Countdown to={d.expiresAt} prefix="expires in" />}
+                      </div>
+                      <div className="row" style={{ gap: 8 }}>
+                        <Badge variant={expired ? "default" : "verified"}>{expired ? "lapsed — access blocked" : "active"}</Badge>
+                        {!expired ? <button className="btn sm danger" onClick={() => actions.revokeDisclosure(d.id)}>Revoke now</button> : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          <Card title="Privacy score by module" subtitle="Share of each module's data elements under encryption or restricted disclosure">
+            <Bars items={[
+              { label: "Payroll", value: 92, color: "var(--verified)" },
+              { label: "Treasury", value: 84, color: "var(--amethyst)" },
+              { label: "Grants", value: 78, color: "var(--iris)" },
+              { label: "Procurement", value: 71, color: "var(--information)" },
+              { label: "Agents", value: 66, color: "var(--warning)" },
+            ]} unit="%" />
+            <div style={{ fontSize: 10.5, color: "var(--text-faint)", marginTop: 8 }}>Agents score lower honestly: mandate configs are plaintext by design (they are policy, not financial data).</div>
+          </Card>
+
+          <Card title="Compliance export pack" subtitle="Pick sections — the bundle is generated locally, no server round-trip">
+            <div className="stack-2" style={{ fontSize: 12.5 }}>
+              {([
+                ["audit", "Audit evidence trail (full)"],
+                ["evidence", "Operation evidence & settlement refs"],
+                ["disclosures", "Disclosure grants & revocations"],
+                ["policies", "Policy registry (expressions)"],
+                ["payroll", "Payroll batches — MASKED (encRefs only)"],
+              ] as const).map(([id, label]) => (
+                <label key={id} className="row" style={{ gap: 8, cursor: "pointer" }}>
+                  <input type="checkbox" checked={pack[id]} onChange={(e) => setPack((p) => ({ ...p, [id]: e.target.checked }))} />
+                  <span style={{ color: "var(--text-secondary)" }}>{label}</span>
+                </label>
+              ))}
+            </div>
+            <button className="btn primary sm mt-3" onClick={exportPack}><IconDownload size={13} /> Export selected sections</button>
+            <div className="row mt-3" style={{ gap: 8 }}>
+              <IconBoundary size={14} style={{ color: "var(--warning)" }} />
+              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Exports carry the simulation notice — nothing in the bundle claims to be an on-chain artifact.</span>
+            </div>
+          </Card>
+
           <Card title="Disclosure activity" subtitle="Grants, revocations and denials">
             <div className="stack-3">
               {disclosures.slice(0, 4).map((d) => (

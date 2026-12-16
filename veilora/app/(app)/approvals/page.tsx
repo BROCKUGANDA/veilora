@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtDateTime, cn, hoursUntil } from "@/lib/format";
-import { Badge, Card, Empty, PageHead, Tabs, Field } from "@/components/ui";
-import { IconApprovals, IconCheck, IconX, IconClock, IconAlert } from "@/components/Icons";
+import { Badge, Card, ConfirmHold, Empty, Field, Modal, PageHead, Tabs } from "@/components/ui";
+import { IconApprovals, IconCheck, IconX, IconClock, IconAlert, IconUser } from "@/components/Icons";
 
 const MODULE_COLOR: Record<string, "encrypted" | "info" | "warning" | "fhe"> = {
   payroll: "fhe", treasury: "info", grants: "encrypted", agents: "warning", procurement: "encrypted",
@@ -15,9 +15,12 @@ export default function ApprovalsPage() {
   const [tab, setTab] = useState("pending");
   const [rejectFor, setRejectFor] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [delegOpen, setDelegOpen] = useState(false);
+  const [delegTo, setDelegTo] = useState(""); const [delegDays, setDelegDays] = useState(7); const [delegNote, setDelegNote] = useState("While I am traveling — same thresholds apply.");
 
   const pending = state.approvals.filter((a) => a.status === "pending");
   const decided = state.approvals.filter((a) => a.status !== "pending");
+  const myUndecided = pending.filter((a) => !a.decisions.some((d) => d.memberId === currentUser.id));
 
   return (
     <div className="page">
@@ -31,6 +34,25 @@ export default function ApprovalsPage() {
         { id: "pending", label: "Pending queue", count: pending.length },
         { id: "decided", label: "Decision record", count: decided.length },
       ]} />
+
+      {pending.length > 1 ? (
+        <Card title="Bulk decision" subtitle="One deliberate action for the whole queue — hold to confirm. Every decision is still recorded individually with attribution.">
+          <div className="row-wrap" style={{ gap: 10 }}>
+            <ConfirmHold
+              label={`Hold to approve all ${myUndecided.length} undecided`}
+              doneLabel={`Approve all ${myUndecided.length} undecided`}
+              onDone={() => { actions.bulkDecide("approved"); }}
+            />
+            <ConfirmHold
+              danger
+              label={`Hold to reject all ${myUndecided.length} undecided`}
+              doneLabel={`Reject all ${myUndecided.length} undecided`}
+              onDone={() => { actions.bulkDecide("rejected"); }}
+            />
+            <button className="btn ghost sm" onClick={() => setDelegOpen(true)}><IconUser size={13} /> Delegate to another officer</button>
+          </div>
+        </Card>
+      ) : null}
 
       <div className="stack-4 mt-4">
         {tab === "pending" && (pending.length === 0 ? (
@@ -139,6 +161,30 @@ export default function ApprovalsPage() {
           </div>
         </div>
       ) : null}
+
+      {/* delegation modal */}
+      <Modal open={delegOpen} onClose={() => setDelegOpen(false)} title="Delegate approval authority" subtitle="Recorded as a revocable, time-boxed disclosure grant — thresholds never change">
+        <div className="stack-3">
+          <Field label="Delegate to">
+            <select className="select" value={delegTo} onChange={(e) => setDelegTo(e.target.value)}>
+              <option value="">Select a member…</option>
+              {state.members.filter((m) => m.status === "active" && m.id !== currentUser.id).map((m) => (
+                <option key={m.id} value={m.name}>{m.name} — {m.role}</option>
+              ))}
+            </select>
+          </Field>
+          <div className="grid grid2b">
+            <Field label="Duration (days)"><input className="input num" type="number" value={delegDays} onChange={(e) => setDelegDays(Number(e.target.value))} /></Field>
+            <Field label="Note (recorded)"><input className="input" value={delegNote} onChange={(e) => setDelegNote(e.target.value)} /></Field>
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
+            The delegate decides under the same 2-of-2 thresholds. The grant appears in the disclosure registry and can be revoked at any moment; past decisions cannot be recalled.
+          </div>
+          <button className="btn primary" disabled={!delegTo} onClick={() => { actions.delegateApprovals({ toMemberName: delegTo, days: Math.max(1, delegDays), note: delegNote }); setDelegOpen(false); }}>
+            Record delegation
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

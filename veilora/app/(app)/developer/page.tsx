@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtDate, fmtDateTime, cn } from "@/lib/format";
 import { Badge, Card, Field, Modal, PageHead, Tabs, Empty } from "@/components/ui";
-import { IconKey, IconWebhook, IconDeveloper, IconPlus, IconTrash, IconDownload, IconDoc, IconProof } from "@/components/Icons";
+import { IconKey, IconWebhook, IconDeveloper, IconPlus, IconTrash, IconDownload, IconDoc, IconProof, IconZap } from "@/components/Icons";
+import { ContractExplorer } from "./ContractExplorer";
+import { simRef } from "@/lib/simcrypto";
 
 const ENDPOINTS = [
   ["POST", "/v1/payroll/batches", "Create an encrypted payroll batch (confidential inputs travel client-encrypted)"],
@@ -61,6 +63,10 @@ export default function DeveloperPage() {
   const [whOpen, setWhOpen] = useState(false);
   const [whUrl, setWhUrl] = useState("");
   const [whEvents, setWhEvents] = useState<string[]>(["payroll.batch.settled"]);
+  /* request playground */
+  const [pgEp, setPgEp] = useState(0);
+  const [pgBusy, setPgBusy] = useState(false);
+  const [pgResp, setPgResp] = useState<{ code: number; ms: number; body: string } | null>(null);
 
   return (
     <div className="page">
@@ -73,6 +79,7 @@ export default function DeveloperPage() {
       <Tabs active={tab} onChange={setTab} tabs={[
         { id: "api", label: "API reference" },
         { id: "sdk", label: "SDK" },
+        { id: "contracts", label: "fhEVM contracts" },
         { id: "keys", label: "API keys", count: state.apiKeys.filter((k) => k.status === "active").length },
         { id: "webhooks", label: "Webhooks", count: state.webhooks.length },
       ]} />
@@ -125,6 +132,42 @@ export default function DeveloperPage() {
                 </div>
               </Card>
             </div>
+
+            <Card title="Request playground" subtitle="Compose a sample call — responses are generated locally with SIM_-prefixed artifacts" actions={<Badge variant="sim">simulated transport</Badge>}>
+              <div className="stack-3">
+                <Field label="Endpoint">
+                  <select className="select" value={pgEp} onChange={(e) => { setPgEp(Number(e.target.value)); setPgResp(null); }}>
+                    {ENDPOINTS.map(([m, p], i) => <option key={i} value={i}>{m} {p}</option>)}
+                  </select>
+                </Field>
+                <pre className="codeview" style={{ maxHeight: 180 }}>{JSON.stringify({
+                  idempotencyKey: `idem_pg_${simRef(String(pgEp)).slice(6, 18)}`,
+                  payload: ENDPOINTS[pgEp][1].includes("payroll")
+                    ? { entries: [{ contributorId: "c_101", enc: simRef("pg:entry") + ".ct" }], policyVersion: "comp-v3.2" }
+                    : { scope: "Aggregate treasury composition", ttlDays: 14 },
+                }, null, 2)}</pre>
+                <div className="row" style={{ gap: 8 }}>
+                  <button className="btn primary sm" disabled={pgBusy} onClick={() => {
+                    setPgBusy(true); setPgResp(null);
+                    const t0 = performance.now();
+                    window.setTimeout(() => {
+                      setPgBusy(false);
+                      setPgResp({
+                        code: 200,
+                        ms: Math.round(performance.now() - t0) + 38,
+                        body: JSON.stringify({
+                          data: ENDPOINTS[pgEp][1].includes("batches") ? { batchId: "pb_new_001", state: "VALIDATING", encRef: `enc_${simRef("pg")}` } : { disclosureId: `dg_${simRef("pg")}`, status: "active" },
+                          settlementRef: ENDPOINTS[pgEp][1].includes("execution") ? simRef(`pg:settle:${pgEp}`) : undefined,
+                          sim: true,
+                        }, null, 2),
+                      });
+                    }, 420);
+                  }}><IconZap size={13} /> {pgBusy ? "Sending…" : "Send (simulated)"}</button>
+                  {pgResp ? <Badge variant="verified">{pgResp.code} · {pgResp.ms} ms</Badge> : null}
+                </div>
+                {pgResp ? <pre className="codeview" style={{ maxHeight: 220 }}>{pgResp.body}</pre> : null}
+              </div>
+            </Card>
           </>
         )}
 
@@ -156,6 +199,8 @@ export default function DeveloperPage() {
             </div>
           </>
         )}
+
+        {tab === "contracts" && <ContractExplorer />}
 
         {tab === "keys" && (
           <Card

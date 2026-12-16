@@ -3,20 +3,24 @@
 import { Fragment, useMemo, useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtDateTime, downloadJson, cn } from "@/lib/format";
-import { Badge, Card, PageHead, SimBadge } from "@/components/ui";
+import { Badge, Card, Chips, PageHead, SimBadge } from "@/components/ui";
 import { IconActivity, IconDownload, IconSearch, IconProof } from "@/components/Icons";
+
+const RANGES: Record<string, number> = { "1h": 1, "24h": 24, "7d": 24 * 7, "all": Number.MAX_SAFE_INTEGER };
 
 export default function ActivityPage() {
   const { state } = useWorkspace();
   const [module, setModule] = useState("all");
   const [cls, setCls] = useState("all");
   const [q, setQ] = useState("");
+  const [range, setRange] = useState("all");
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const modules = useMemo(() => Array.from(new Set(state.audit.map((a) => a.module))), [state.audit]);
   const events = state.audit.filter((a) =>
     (module === "all" || a.module === module) &&
     (cls === "all" || a.classification === cls) &&
+    (Date.now() - new Date(a.at).getTime() < RANGES[range] * 3600e3) &&
     (!q || (a.action + a.detail + a.actor).toLowerCase().includes(q.toLowerCase()))
   );
 
@@ -52,22 +56,26 @@ export default function ActivityPage() {
           <Badge variant="default">{events.length} events</Badge>
         </div>
 
+        <div className="row-wrap" style={{ gap: 10, marginBottom: 12 }}>
+          <Chips options={["1h", "24h", "7d", "all"]} value={range} onChange={setRange} allLabel="All time" />
+        </div>
+
         <div style={{ maxHeight: 640, overflowY: "auto" }}>
-          <table className="tbl">
+          <table className="tbl cardify">
             <thead><tr><th>Time</th><th>Module</th><th>Actor</th><th>Action</th><th>Detail</th><th>Class</th><th /></tr></thead>
             <tbody>
               {events.map((e) => (
                 <Fragment key={e.id}>
                   <tr onClick={() => setExpanded(expanded === e.id ? null : e.id)} style={{ cursor: "pointer" }}>
-                    <td className="num" style={{ fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{fmtDateTime(e.at)}</td>
-                    <td><Badge variant="public">{e.module}</Badge></td>
-                    <td style={{ fontWeight: 600, fontSize: 12 }}>{e.actor}</td>
-                    <td className="mono" style={{ fontSize: 11.5, color: "var(--iris)" }}>{e.action}</td>
-                    <td style={{ fontSize: 12, color: "var(--text-secondary)", maxWidth: 380, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.detail}</td>
-                    <td>
+                    <td data-label="Time" className="num" style={{ fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{fmtDateTime(e.at)}</td>
+                    <td data-label="Module"><Badge variant="public">{e.module}</Badge></td>
+                    <td data-label="Actor" style={{ fontWeight: 600, fontSize: 12 }}>{e.actor}</td>
+                    <td data-label="Action" className="mono" style={{ fontSize: 11.5, color: "var(--iris)" }}>{e.action}</td>
+                    <td data-label="Detail" style={{ fontSize: 12, color: "var(--text-secondary)", maxWidth: 380, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.detail}</td>
+                    <td data-label="Class">
                       <Badge variant={e.classification === "ENCRYPTED" ? "encrypted" : e.classification === "RESTRICTED" ? "warning" : "public"}>{e.classification}</Badge>
                     </td>
-                    <td className="right">{e.ref ? <span className="mono" style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{e.ref.slice(0, 12)}…</span> : null}</td>
+                    <td data-label="Ref" className="right">{e.ref ? <span className="mono" style={{ fontSize: 10.5, color: "var(--text-faint)" }}>{e.ref.slice(0, 12)}…</span> : null}</td>
                   </tr>
                   {expanded === e.id ? (
                     <tr>

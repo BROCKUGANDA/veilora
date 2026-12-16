@@ -1,0 +1,22 @@
+{
+  "name": "veilora-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VEILORA fhEVM contract scaffold (Zama fhEVM / TFHE). Scaffold only — not compiled or deployed in the web sandbox.",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:zama": "hardhat run scripts/deploy.ts --network zama",
+    "deploy:bnbtestnet": "hardhat run scripts/deploy.ts --network bnbTestnet"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.0.0",
+    "@fhevm/hardhat-plugin": "^0.3.0",
+    "typescript": "^5.8.0",
+    "@types/node": "^22.15.0"
+  },
+  "dependencies": {
+    "fhevm": "^0.8.0",
+    "fhevm-contracts": "^0.8.0"
+  }
+}

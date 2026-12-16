@@ -2,7 +2,7 @@
 /* VEILORA / NOCTURNE component kit — every component derives styling from
    design tokens only (no arbitrary one-off colors). */
 
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/format";
 import type { OpState } from "@/lib/types";
 import { useWorkspace } from "@/lib/store";
@@ -215,6 +215,12 @@ export function Toasts() {
         <div key={t.id} className={cn("toast", t.kind)} onClick={() => dismissToast(t.id)} role="status">
           <div className="t-title">{t.title}</div>
           {t.body ? <div className="t-body">{t.body}</div> : null}
+          {t.action ? (
+            <button
+              className="btn sm ghost t-action"
+              onClick={(e) => { e.stopPropagation(); t.action?.(); dismissToast(t.id); }}
+            >Undo</button>
+          ) : null}
         </div>
       ))}
     </div>
@@ -234,5 +240,119 @@ export function PageHead({ title, sub, actions, badge }: { title: string; sub?: 
       </div>
       {actions ? <div className="row-wrap">{actions}</div> : null}
     </div>
+  );
+}
+
+/* ---------- Drawer (right slide-over) ---------- */
+export function Drawer({ open, onClose, title, subtitle, children, width }: {
+  open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode; width?: number;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="overlay" style={{ justifyContent: "flex-end" }} onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="drawer" style={width ? { width } : undefined} onClick={(e) => e.stopPropagation()}>
+        <div className="spread" style={{ marginBottom: 14 }}>
+          <div>
+            <h3 style={{ fontSize: 16 }}>{title}</h3>
+            {subtitle ? <div className="panel-sub">{subtitle}</div> : null}
+          </div>
+          <button className="iconbtn" onClick={onClose} aria-label="Close"><IconX size={16} /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Countdown (live, honest simulation clock) ---------- */
+export function Countdown({ to, prefix }: { to: string; prefix?: string }) {
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  /* stable placeholder during SSR + first paint — avoids hydration mismatch */
+  if (nowMs === null) return <span className="countdown num">--:--:--</span>;
+  const ms = new Date(to).getTime() - nowMs;
+  if (ms <= 0) return <span className="countdown expired">closed</span>;
+  const d = Math.floor(ms / 864e5);
+  const h = Math.floor((ms % 864e5) / 36e5);
+  const m = Math.floor((ms % 36e5) / 6e4);
+  const s = Math.floor((ms % 6e4) / 1000);
+  const urgent = ms < 24 * 36e5;
+  return (
+    <span className={cn("countdown num", urgent && "urgent")}>
+      {prefix ? `${prefix} ` : ""}{d > 0 ? `${d}d ` : ""}{String(h).padStart(2, "0")}:{String(m).padStart(2, "0")}:{String(s).padStart(2, "0")}
+    </span>
+  );
+}
+
+/* ---------- Stepper (execution trace) ---------- */
+export function Stepper({ steps }: { steps: { label: string; note?: string; state: "done" | "active" | "pending" | "failed" }[] }) {
+  return (
+    <div className="stepper">
+      {steps.map((s, i) => (
+        <div key={i} className={cn("step", s.state)}>
+          <div className="step-dot">{s.state === "done" ? "\u2713" : s.state === "failed" ? "\u00d7" : i + 1}</div>
+          <div className="step-body">
+            <div className="step-label">{s.label}</div>
+            {s.note ? <div className="step-note">{s.note}</div> : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Filter chips ---------- */
+export function Chips({ options, value, onChange, allLabel }: {
+  options: string[]; value: string; onChange: (v: string) => void; allLabel?: string;
+}) {
+  return (
+    <div className="chips" role="group">
+      <button className={cn("chip", value === "all" && "active")} onClick={() => onChange("all")}>{allLabel ?? "All"}</button>
+      {options.map((o) => (
+        <button key={o} className={cn("chip", value === o && "active")} onClick={() => onChange(o)}>{o}</button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Hold-to-confirm button (irreversible actions, touch-friendly) ---------- */
+export function ConfirmHold({ label, doneLabel, onDone, danger }: {
+  label: string; doneLabel?: string; onDone: () => void; danger?: boolean;
+}) {
+  const [pct, setPct] = useState(0);
+  const raf = useRef<number | null>(null);
+  const start = () => {
+    const t0 = performance.now();
+    const tick = () => {
+      const p = Math.min(1, (performance.now() - t0) / 900);
+      setPct(p);
+      if (p >= 1) { stop(); onDone(); setPct(0); return; }
+      raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+  };
+  const stop = () => { if (raf.current) cancelAnimationFrame(raf.current); raf.current = null; setPct(0); };
+  useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); }, []);
+  return (
+    <button
+      className={cn("hold-btn", danger && "danger")}
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      aria-label={`${label} — hold to confirm`}
+    >
+      <i style={{ width: `${pct * 100}%` }} />
+      <span>{pct > 0 ? "Keep holding…" : doneLabel ?? label}</span>
+    </button>
   );
 }

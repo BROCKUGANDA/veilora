@@ -67,7 +67,7 @@ function seedState(): AppState {
     webhooks: D.WEBHOOKS.map((w) => ({ ...w, deliveries: w.deliveries.map((d) => ({ ...d })) })),
     disclosures: D.DISCLOSURES.map((d) => ({ ...d })),
     wallet: { connected: false, address: "", provider: "", simulated: true },
-    prefs: { motion: true, sound: false, haptics: false, compact: false },
+    prefs: { motion: true, sound: false, haptics: false, compact: false, veil: false },
     emergencyPaused: false,
   };
 }
@@ -79,8 +79,8 @@ export interface Store {
   state: AppState;
   hydrated: boolean;
   currentUser: Member;
-  toasts: ToastMsg[];
-  pushToast: (t: Omit<ToastMsg, "id">) => void;
+  toasts: (ToastMsg & { action?: () => void })[];
+  pushToast: (t: Omit<ToastMsg, "id"> & { action?: () => void }) => void;
   dismissToast: (id: string) => void;
   knotPulse: (strength?: number) => void;
   actions: {
@@ -99,6 +99,8 @@ export interface Store {
     attemptUnauthorizedDecrypt: (id: string) => void;
     /* approvals */
     decideApproval: (id: string, decision: "approved" | "rejected", reason?: string) => void;
+    bulkDecide: (decision: "approved" | "rejected") => number;
+    delegateApprovals: (d: { toMemberName: string; days: number; note: string }) => void;
     /* treasury */
     createBudget: (b: { name: string; period: string; amountUsd: number; policyVersion: string }) => void;
     createTreasuryOperation: (o: { title: string; amountUsd: number; recipient: string }) => Promise<void>;
@@ -109,8 +111,11 @@ export interface Store {
     reviewApplication: (programId: string, appId: string, score: number) => void;
     setApplicationStatus: (programId: string, appId: string, status: "approved" | "rejected" | "review" | "submitted") => void;
     disburseMilestone: (programId: string, appId: string, milestoneId: string) => void;
+    createProgram: (p: { name: string; description: string; totalUsd: number; eligibility: string[] }) => string;
+    submitApplication: (programId: string, a: { applicant: string; title: string; summary: string; requestedUsd: number }) => void;
     /* procurement */
     submitBid: (rfqId: string, vendorName: string, amountUsd: number) => Promise<void>;
+    createRfq: (r: { title: string; description: string; criteria: string[]; closesInDays: number }) => string;
     beginEvaluation: (rfqId: string) => void;
     awardBid: (rfqId: string, bidId: string) => void;
     discloseOutcome: (rfqId: string) => void;
@@ -161,7 +166,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as AppState;
-        if (parsed && parsed.org && parsed.batches && parsed.prefs) setState({ ...seedState(), ...parsed });
+        if (parsed && parsed.org && parsed.batches && parsed.prefs) setState({ ...seedState(), ...parsed, prefs: { ...seedState().prefs, ...parsed.prefs } });
       }
     } catch { /* corrupted storage → fresh seed */ }
     setHydrated(true);
@@ -171,10 +176,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* quota */ }
   }, [state, hydrated]);
 
-  const pushToast = useCallback((t: Omit<ToastMsg, "id">) => {
+  const pushToast = useCallback((t: Omit<ToastMsg, "id"> & { action?: () => void }) => {
     const id = `t_${Math.random().toString(36).slice(2, 9)}`;
     setToasts((prev) => [...prev.slice(-3), { ...t, id }]);
-    window.setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 4800);
+    window.setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 6400);
   }, []);
   const dismissToast = useCallback((id: string) => setToasts((p) => p.filter((t) => t.id !== id)), []);
 
@@ -788,6 +793,65 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     /* ---- notifications ---- */
     markAllNotifsRead: () => setState((p) => ({ ...p, notifs: p.notifs.map((n) => ({ ...n, read: true })) })),
     dismissNotif: (id) => setState((p) => ({ ...p, notifs: p.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
+
+    /* ---- bulk + delegation (approvals) ---- */
+    bulkDecide: (decision) => {
+      const me = currentUser.name;
+      const eligible = stateRef.current.approvals.filter(
+        (a) => a.status === "pending" && !a.decisions.some((d) => d.name === me),
+      );
+      for (const a of eligible) actionsRef.current?.decideApproval(a.id, decision, decision === "approved" ? "Bulk-approved from queue." : "Bulk-rejected from queue.");
+      return eligible.length;
+    },
+    delegateApprovals: (d) => {
+      const id = `dg_${Math.random().toString(36).slice(2, 8)}`;
+      setState((p) => ({
+        ...p,
+        disclosures: [{ id, scope: "approvals:decide", grantedTo: d.toMemberName, grantedBy: currentUser.name, createdAt: now(), expiresAt: new Date(Date.now() + d.days * 864e5).toISOString(), status: "active", note: d.note || "Delegated approval authority (time-boxed)." }, ...p.disclosures],
+      }));
+      audit("approvals", currentUser.name, "approval.delegated", `Decision authority delegated to ${d.toMemberName} for ${d.days} days — recorded as a revocable, time-boxed disclosure grant.`, "RESTRICTED", id);
+      notify("Approvals delegated", `${d.toMemberName} may decide pending approvals until expiry.`, "warning");
+      pushToast({ kind: "info", title: "Delegation recorded", body: `Time-boxed grant for ${d.toMemberName} created.`, action: () => actionsRef.current?.revokeDisclosure(id) });
+    },
+
+    /* ---- rfq + grant wizards + intake ---- */
+    createRfq: (r) => {
+      const id = `rfq_${Math.random().toString(36).slice(2, 8)}`;
+      setState((p) => ({
+        ...p,
+        rfqs: [{ id, title: r.title, description: r.description, status: "open", closesAt: new Date(Date.now() + r.closesInDays * 864e5).toISOString(), bids: [], criteria: r.criteria, evaluators: [currentUser.name] }, ...p.rfqs],
+      }));
+      audit("procurement", currentUser.name, "rfq.created", `${r.title} opened for sealed bids — closes in ${r.closesInDays} day(s). Bid amounts are encrypted at commit.`, "PUBLIC", id);
+      notify("RFP opened", `${r.title} is accepting sealed bids.`, "info");
+      pushToast({ kind: "success", title: "RFP created", body: "Sealed-bid window is open. Countdown started." });
+      return id;
+    },
+    createProgram: (pg) => {
+      const id = `gp_${Math.random().toString(36).slice(2, 8)}`;
+      setState((p) => ({
+        ...p,
+        programs: [{ id, name: pg.name, description: pg.description, totalUsd: pg.totalUsd, eligibility: pg.eligibility, applications: [], createdAt: now() }, ...p.programs],
+      }));
+      audit("grants", currentUser.name, "program.created", `${pg.name} created with encrypted ceiling reference ${pg.totalUsd.toLocaleString()} USD.`, "ENCRYPTED", id);
+      pushToast({ kind: "success", title: "Program created", body: `${pg.name} is live with sealed review.` });
+      return id;
+    },
+    submitApplication: (programId, a) => {
+      const appId = `ga_${Math.random().toString(36).slice(2, 8)}`;
+      setState((p) => ({
+        ...p,
+        programs: p.programs.map((pg) => (pg.id === programId ? {
+          ...pg,
+          applications: [{ id: appId, applicant: a.applicant, title: a.title, summary: a.summary, requestedUsd: a.requestedUsd, status: "submitted", milestones: [
+            { id: "ms1", name: "Kickoff & scoping", amountUsd: Math.round(a.requestedUsd * 0.3), status: "locked", dueAt: new Date(Date.now() + 30 * 864e5).toISOString() },
+            { id: "ms2", name: "Midpoint delivery", amountUsd: Math.round(a.requestedUsd * 0.4), status: "locked", dueAt: new Date(Date.now() + 60 * 864e5).toISOString() },
+            { id: "ms3", name: "Final report", amountUsd: Math.round(a.requestedUsd * 0.3), status: "locked", dueAt: new Date(Date.now() + 90 * 864e5).toISOString() },
+          ] }, ...pg.applications],
+        } : pg)),
+      }));
+      audit("grants", currentUser.name, "application.received", `${a.applicant} — "${a.title}" submitted for sealed review (encrypted ask).`, "ENCRYPTED", appId);
+      pushToast({ kind: "success", title: "Application received", body: "Entered pipeline at REVIEW-queued stage with milestone template." });
+    },
   }), [audit, applyApprovalOutcome, currentUser, feedback, guard, knotPulse, notify, pushToast, settleOperation]);
   actionsRef.current = actions;
 

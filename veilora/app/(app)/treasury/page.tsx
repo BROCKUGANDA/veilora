@@ -1,10 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useWorkspace } from "@/lib/store";
-import { fmtUsd, fmtDateTime } from "@/lib/format";
-import { Badge, Card, EncCell, Empty, Field, Modal, PageHead, PrivacyBadge, Progress, SimBadge, StateChip, Tabs } from "@/components/ui";
+import { fmtUsd, fmtDateTime, cn } from "@/lib/format";
+import { Badge, Card, Drawer, EncCell, Empty, Field, KV, Modal, PageHead, PrivacyBadge, Progress, SimBadge, StateChip, Tabs } from "@/components/ui";
+import { Donut, Sparkline, Gauge } from "@/components/charts";
 import { IconPlus, IconLock, IconEyeOff, IconBoundary } from "@/components/Icons";
+import { simRef } from "@/lib/simcrypto";
+import type { TreasuryAsset } from "@/lib/types";
+
+/* deterministic 30-day reference flows (no Math.random — SSR-stable) */
+function flowSeries(seed: number): number[] {
+  return Array.from({ length: 30 }, (_, i) => {
+    const x = i + seed;
+    return Math.round(18000 + 9000 * Math.sin(x / 4.2) + 5200 * Math.sin(x / 1.7 + seed) + (x % 5) * 900);
+  });
+}
+
+const PALETTE = ["#8B5CF6", "#40D9B1", "#6AA6FF", "#B9A0FF", "#E6B450", "#777C91"];
 
 export default function TreasuryPage() {
   const ws = useWorkspace();
@@ -14,6 +27,8 @@ export default function TreasuryPage() {
   const [newOp, setNewOp] = useState(false);
   const [newDisclosure, setNewDisclosure] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [drill, setDrill] = useState<TreasuryAsset | null>(null);
+  const [burn, setBurn] = useState(24000);
 
   /* budget form */
   const [bName, setBName] = useState(""); const [bPeriod, setBPeriod] = useState("January 2027");
@@ -24,6 +39,19 @@ export default function TreasuryPage() {
   const [dScope, setDScope] = useState("Aggregate treasury composition"); const [dTo, setDTo] = useState("Hana Kim (Auditor)"); const [dDays, setDDays] = useState(14); const [dNote, setDNote] = useState("Year-end audit support.");
 
   const compBudget = state.budgets.find((b) => b.name === "Monthly compensation");
+
+  const inflow = useMemo(() => flowSeries(2), []);
+  const outflow = useMemo(() => flowSeries(7), []);
+  const totalUsd = useMemo(() => state.assets.reduce((s, a) => s + a.usdReference, 0), [state.assets]);
+  const topShare = useMemo(() => {
+    if (totalUsd === 0) return 0;
+    return Math.max(...state.assets.map((a) => a.usdReference)) / totalUsd;
+  }, [state.assets, totalUsd]);
+  const runwayMonths = burn > 0 ? totalUsd / burn : Infinity;
+  const activePolicies = state.policies.filter((p) => p.active).length;
+  const healthScore = Math.round(
+    (0.45 * Math.min(1, runwayMonths / 6) + 0.30 * (1 - topShare) + 0.25 * (activePolicies / Math.max(1, state.policies.length))) * 100,
+  );
 
   const submitOp = async () => {
     if (!oTitle || !oRecipient || oAmount <= 0) return;
@@ -55,7 +83,7 @@ export default function TreasuryPage() {
         tabs={[
           { id: "assets", label: "Assets" },
           { id: "budgets", label: "Budgets", count: state.budgets.length },
-          { id: "operations", label: "Operations", count: state.operations.filter((o) => o.module === "treasury" || true).length },
+          { id: "operations", label: "Operations", count: state.operations.length },
           { id: "disclosure", label: "Disclosure grants", count: state.disclosures.filter((d) => d.status === "active").length },
           { id: "policies", label: "Spending policies", count: state.policies.filter((p) => p.module === "treasury" || p.module === "payroll").length },
         ]}
@@ -63,90 +91,165 @@ export default function TreasuryPage() {
 
       <div className="mt-4 stack-4">
         {tab === "assets" && (
-          <Card title="Supported asset registry" subtitle="Encrypted treasury records are never rendered as plaintext without an authorized disclosure grant">
-            <div style={{ overflowX: "auto" }}>
-              <table className="tbl">
-                <thead>
-                  <tr><th>Asset</th><th>Chain</th><th>Classification</th><th className="right">Public on-chain balance</th><th>Confidential record</th><th /></tr>
-                </thead>
-                <tbody>
-                  {state.assets.map((a) => (
-                    <tr key={a.id}>
-                      <td><div style={{ fontWeight: 700 }}>{a.symbol}</div><div style={{ fontSize: 11, color: "var(--text-muted)" }}>{a.name}</div></td>
-                      <td style={{ color: "var(--text-muted)" }}>{a.chain}</td>
-                      <td><PrivacyBadge classification={a.classification} /></td>
-                      <td className="right num">{a.publicBalance.toLocaleString()} {a.symbol}</td>
-                      <td><EncCell encRef={a.encRef} shimmer /></td>
-                      <td className="right">
-                        <button
-                          className="btn sm ghost"
-                          onClick={() => actions.grantDisclosure({ scope: `Aggregate composition of ${a.symbol} treasury record`, grantedTo: `${ws.currentUser.name} (session)`, days: 7, note: "Owner session aggregate view." })}
-                        >
-                          Request aggregate
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <>
+            {/* ---- treasury health panel: composition + flows + runway + guard ---- */}
+            <div className="grid grid3">
+              <Card title="Composition" subtitle="Masked shares by USD reference — encrypted values are never charted directly">
+                <Donut
+                  segments={state.assets.map((a, i) => ({ label: a.symbol, value: a.usdReference, color: PALETTE[i % PALETTE.length] }))}
+                  center={<><div className="num" style={{ fontSize: 15, fontWeight: 700 }}>{fmtUsd(totalUsd, { compact: true })}</div><div style={{ fontSize: 9.5, color: "var(--text-faint)" }}>reference</div></>}
+                />
+              </Card>
+              <Card title="30-day reference flows" subtitle="Deterministic simulation series — SIM artifacts, not on-chain data">
+                <div className="stack-3">
+                  <div className="spread">
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Inflow</span>
+                    <Sparkline data={inflow} width={190} height={40} color="#40D9B1" />
+                  </div>
+                  <div className="spread">
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Outflow</span>
+                    <Sparkline data={outflow} width={190} height={40} color="#8B5CF6" />
+                  </div>
+                  <div className="spread" style={{ fontSize: 11, color: "var(--text-faint)" }}>
+                    <span>30d net: <span className="num" style={{ color: inflow.reduce((a, b) => a + b, 0) >= outflow.reduce((a, b) => a + b, 0) ? "var(--verified)" : "var(--critical)" }}>{fmtUsd(inflow.reduce((a, b) => a + b, 0) - outflow.reduce((a, b) => a + b, 0), { compact: true })}</span></span>
+                    <SimBadge label="SIM series" />
+                  </div>
+                </div>
+              </Card>
+              <Card title="Treasury health" subtitle="Runway · concentration · policy coverage (weighted)">
+                <Gauge value={healthScore} max={100} label="health score" sub="computed from encrypted-module references" />
+                <div className="stack-2 mt-3" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                  <div className="spread"><span>Runway at {fmtUsd(burn, { compact: true })}/mo burn</span><span className="num">{runwayMonths === Infinity ? "∞" : `${runwayMonths.toFixed(1)} mo`}</span></div>
+                  <div className="spread"><span>Largest asset share</span><span className="num" style={{ color: topShare > 0.4 ? "var(--warning)" : "var(--text-primary)" }}>{Math.round(topShare * 100)}%</span></div>
+                  <div className="spread"><span>Active policies</span><span className="num">{activePolicies}/{state.policies.length}</span></div>
+                </div>
+              </Card>
             </div>
-            <div className="row mt-3" style={{ gap: 8 }}>
-              <IconBoundary size={14} style={{ color: "var(--warning)" }} />
-              <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                Metadata honesty: on-chain balances, addresses and transfer timing remain publicly observable even when record values are encrypted — see the privacy matrix.
-              </span>
-            </div>
-          </Card>
+
+            {topShare > 0.4 ? (
+              <div className="sim-banner" style={{ background: "rgba(230,180,80,0.08)", borderColor: "rgba(230,180,80,0.4)", color: "var(--warning)" }}>
+                <IconBoundary size={14} />
+                <span><strong>Allocation guard:</strong> {state.assets.reduce((a, b) => a.usdReference > b.usdReference ? a : b).symbol} holds {Math.round(topShare * 100)}% of reference composition — above the 40% diversification guideline. Encrypted totals are unaffected.</span>
+              </div>
+            ) : null}
+
+            <Card title="Runway calculator" subtitle="Local projection only — nothing is transmitted; encrypted records remain sealed">
+              <div className="stack-3">
+                <div className="spread">
+                  <label className="field-label" style={{ margin: 0 }}>Monthly burn (USD reference)</label>
+                  <span className="num" style={{ fontWeight: 700 }}>{fmtUsd(burn)}</span>
+                </div>
+                <input type="range" min={8000} max={60000} step={1000} value={burn} onChange={(e) => setBurn(Number(e.target.value))} style={{ width: "100%", accentColor: "#8B5CF6" }} aria-label="Monthly burn rate" />
+                <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                  <Badge variant={runwayMonths >= 6 ? "verified" : runwayMonths >= 3 ? "warning" : "critical"}>
+                    {runwayMonths === Infinity ? "∞" : `${runwayMonths.toFixed(1)} months`} of runway
+                  </Badge>
+                  <Badge variant="default">exhaustion ≈ {runwayMonths === Infinity ? "—" : new Date(Date.now() + runwayMonths * 30 * 864e5).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</Badge>
+                  <span style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Guideline: ≥ 6 months for operating treasuries.</span>
+                </div>
+              </div>
+            </Card>
+
+            <Card title="Supported asset registry" subtitle="Tap a row for the drill-down. Encrypted records are never rendered as plaintext without an authorized disclosure grant">
+              <div style={{ overflowX: "auto" }}>
+                <table className="tbl cardify">
+                  <thead>
+                    <tr><th>Asset</th><th>Chain</th><th>Classification</th><th className="right">Public on-chain balance</th><th>Confidential record</th><th /></tr>
+                  </thead>
+                  <tbody>
+                    {state.assets.map((a) => (
+                      <tr key={a.id} onClick={() => setDrill(a)} style={{ cursor: "pointer" }}>
+                        <td data-label="Asset"><div style={{ fontWeight: 700 }}>{a.symbol}</div><div style={{ fontSize: 11, color: "var(--text-muted)" }}>{a.name}</div></td>
+                        <td data-label="Chain" style={{ color: "var(--text-muted)" }}>{a.chain}</td>
+                        <td data-label="Classification"><PrivacyBadge classification={a.classification} /></td>
+                        <td data-label="Public balance" className="right num">{a.publicBalance.toLocaleString()} {a.symbol}</td>
+                        <td data-label="Confidential record"><EncCell encRef={a.encRef} shimmer /></td>
+                        <td data-label="Actions" className="right">
+                          <button
+                            className="btn sm ghost"
+                            onClick={(e) => { e.stopPropagation(); actions.grantDisclosure({ scope: `Aggregate composition of ${a.symbol} treasury record`, grantedTo: `${ws.currentUser.name} (session)`, days: 7, note: "Owner session aggregate view." }); }}
+                          >
+                            Request aggregate
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="row mt-3" style={{ gap: 8 }}>
+                <IconBoundary size={14} style={{ color: "var(--warning)" }} />
+                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                  Metadata honesty: on-chain balances, addresses and transfer timing remain publicly observable even when record values are encrypted — see the privacy matrix.
+                </span>
+              </div>
+            </Card>
+          </>
         )}
 
         {tab === "budgets" && (
           <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
-            {state.budgets.map((b) => (
-              <Card key={b.id} hoverable accent>
-                <div className="spread">
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{b.name}</div>
-                    <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{b.period}</div>
+            {state.budgets.map((b) => {
+              const pct = b.amountUsd > 0 ? b.spentUsd / b.amountUsd : 1;
+              const dailyBurn = b.spentUsd / 15; /* mid-period reference assumption */
+              const daysLeft = dailyBurn > 0 ? Math.max(0, (b.amountUsd - b.spentUsd) / dailyBurn) : Infinity;
+              const tone = pct >= 1 ? "critical" : pct >= 0.85 ? "warning" : "verified";
+              return (
+                <Card key={b.id} hoverable accent>
+                  <div className="spread">
+                    <div>
+                      <div style={{ fontWeight: 700 }}>{b.name}</div>
+                      <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{b.period}</div>
+                    </div>
+                    <PrivacyBadge classification={b.classification} />
                   </div>
-                  <PrivacyBadge classification={b.classification} />
-                </div>
-                <div className="num mt-3" style={{ fontSize: 24, fontWeight: 600 }}>{fmtUsd(b.amountUsd)}</div>
-                <div className="mt-2" style={{ marginBottom: 6, fontSize: 12, color: "var(--text-muted)" }}>
-                  Spent reference: <span className="num">{fmtUsd(b.spentUsd)}</span> · policy <Badge variant="default">{b.policyVersion}</Badge>
-                </div>
-                <Progress value={b.spentUsd} max={b.amountUsd} />
-                {compBudget && b.id === compBudget.id ? (
-                  <div className="mt-3" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
-                    Checked against payroll batches via FHE.le(FHE.sum(entries), budget) — evaluated on encrypted values (simulated in sandbox).
+                  <div className="num mt-3" style={{ fontSize: 24, fontWeight: 600 }}>{fmtUsd(b.amountUsd)}</div>
+                  <div className="mt-2" style={{ marginBottom: 6, fontSize: 12, color: "var(--text-muted)" }}>
+                    Spent reference: <span className="num">{fmtUsd(b.spentUsd)}</span> · policy <Badge variant="default">{b.policyVersion}</Badge>
                   </div>
-                ) : null}
-              </Card>
-            ))}
+                  <Progress value={b.spentUsd} max={b.amountUsd} />
+                  <div className="row-wrap mt-3" style={{ gap: 6 }}>
+                    <Badge variant={tone as "critical" | "warning" | "verified"}>{Math.round(pct * 100)}% consumed</Badge>
+                    <Badge variant="default" className="num">
+                      {daysLeft === Infinity || daysLeft <= 0 ? "projection n/a" : `projected exhaustion ${new Date(Date.now() + daysLeft * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
+                    </Badge>
+                  </div>
+                  <div className="mt-2" style={{ fontSize: 10.5, color: "var(--text-faint)" }}>Linear projection on reference burn — simulated, not a forecast guarantee.</div>
+                  {compBudget && b.id === compBudget.id ? (
+                    <div className="mt-3" style={{ fontSize: 11.5, color: "var(--text-faint)" }}>
+                      Checked against payroll batches via FHE.le(FHE.sum(entries), budget) — evaluated on encrypted values (simulated in sandbox).
+                    </div>
+                  ) : null}
+                </Card>
+              );
+            })}
           </div>
         )}
 
         {tab === "operations" && (
           <Card title="Financial operations" subtitle="Explicit state machines — never settled on submission alone" actions={<button className="btn primary sm" onClick={() => setNewOp(true)}><IconPlus size={14} /> New operation</button>}>
-            <div style={{ overflowX: "auto" }}>
-              <table className="tbl">
-                <thead><tr><th>Operation</th><th>Module</th><th>Encrypted reference</th><th>Amount reference</th><th>State</th><th>Idempotency</th><th>Settlement</th></tr></thead>
-                <tbody>
-                  {state.operations.map((o) => (
-                    <tr key={o.id}>
-                      <td style={{ fontWeight: 600 }}>{o.title}<div style={{ fontSize: 11, color: "var(--text-faint)" }}>policy {o.policyVersion}</div></td>
-                      <td><Badge variant="public">{o.module}</Badge></td>
-                      <td><EncCell encRef={o.encRef} /></td>
-                      <td className="num">{o.amountUsd ? fmtUsd(o.amountUsd) : "—"}</td>
-                      <td><StateChip state={o.state} /></td>
-                      <td className="mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{o.idempotencyKey.slice(0, 14)}…</td>
-                      <td className="mono" style={{ fontSize: 11, color: o.txRef ? "var(--iris)" : "var(--text-faint)" }}>
-                        {o.txRef ?? "—"} {o.txRef ? <SimBadge /> : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {state.operations.length === 0 ? <Empty title="No operations yet" body="Submit a treasury operation to walk the encrypt → policy → approve → settle sequence." /> : (
+              <div style={{ overflowX: "auto" }}>
+                <table className="tbl cardify">
+                  <thead><tr><th>Operation</th><th>Module</th><th>Encrypted reference</th><th>Amount reference</th><th>State</th><th>Idempotency</th><th>Settlement</th></tr></thead>
+                  <tbody>
+                    {state.operations.map((o) => (
+                      <tr key={o.id}>
+                        <td data-label="Operation" style={{ fontWeight: 600 }}>{o.title}<div style={{ fontSize: 11, color: "var(--text-faint)" }}>policy {o.policyVersion}</div></td>
+                        <td data-label="Module"><Badge variant="public">{o.module}</Badge></td>
+                        <td data-label="Encrypted ref"><EncCell encRef={o.encRef} /></td>
+                        <td data-label="Amount" className="num">{o.amountUsd ? fmtUsd(o.amountUsd) : "—"}</td>
+                        <td data-label="State"><StateChip state={o.state} /></td>
+                        <td data-label="Idempotency" className="mono" style={{ fontSize: 11, color: "var(--text-faint)" }}>{o.idempotencyKey.slice(0, 14)}…</td>
+                        <td data-label="Settlement" className="mono" style={{ fontSize: 11, color: o.txRef ? "var(--iris)" : "var(--text-faint)" }}>
+                          {o.txRef ?? "—"} {o.txRef ? <SimBadge /> : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
         )}
 
@@ -158,17 +261,17 @@ export default function TreasuryPage() {
               actions={<button className="btn primary sm" onClick={() => setNewDisclosure(true)}><IconPlus size={14} /> New grant</button>}
             >
               <div style={{ overflowX: "auto" }}>
-                <table className="tbl">
+                <table className="tbl cardify">
                   <thead><tr><th>Scope</th><th>Granted to</th><th>Granted by</th><th>Expires</th><th>Status</th><th /></tr></thead>
                   <tbody>
                     {state.disclosures.map((d) => (
                       <tr key={d.id}>
-                        <td style={{ maxWidth: 320 }}>{d.scope}<div style={{ fontSize: 11, color: "var(--text-faint)" }}>{d.note}</div></td>
-                        <td>{d.grantedTo}</td>
-                        <td style={{ color: "var(--text-muted)" }}>{d.grantedBy}</td>
-                        <td className="num" style={{ fontSize: 11.5 }}>{fmtDateTime(d.expiresAt)}</td>
-                        <td><Badge variant={d.status === "active" ? "verified" : "default"}>{d.status}</Badge></td>
-                        <td className="right">
+                        <td data-label="Scope" style={{ maxWidth: 320 }}>{d.scope}<div style={{ fontSize: 11, color: "var(--text-faint)" }}>{d.note}</div></td>
+                        <td data-label="Granted to">{d.grantedTo}</td>
+                        <td data-label="Granted by" style={{ color: "var(--text-muted)" }}>{d.grantedBy}</td>
+                        <td data-label="Expires" className="num" style={{ fontSize: 11.5 }}>{fmtDateTime(d.expiresAt)}</td>
+                        <td data-label="Status"><Badge variant={d.status === "active" ? "verified" : "default"}>{d.status}</Badge></td>
+                        <td data-label="Actions" className="right">
                           {d.status === "active" ? <button className="btn sm danger" onClick={() => actions.revokeDisclosure(d.id)}>Revoke</button> : null}
                         </td>
                       </tr>
@@ -213,6 +316,38 @@ export default function TreasuryPage() {
         )}
       </div>
 
+      {/* asset drill-down drawer */}
+      <Drawer open={drill !== null} onClose={() => setDrill(null)} title={drill ? `${drill.symbol} — treasury record` : ""} subtitle="Drill-down · encrypted record remains sealed">
+        {drill ? (
+          <div className="stack-3">
+            <KV rows={[
+              ["Name", drill.name],
+              ["Chain", drill.chain],
+              ["Classification", <PrivacyBadge key="c" classification={drill.classification} />],
+              ["Public on-chain balance", <span key="b" className="num">{drill.publicBalance.toLocaleString()} {drill.symbol}</span>],
+              ["USD reference", <span key="r" className="num">{fmtUsd(drill.usdReference)}</span>],
+              ["Encrypted record", <EncCell key="e" encRef={drill.encRef} shimmer />],
+              ["Share of composition", <span key="s" className="num">{totalUsd > 0 ? `${Math.round((drill.usdReference / totalUsd) * 100)}%` : "—"}</span>],
+            ]} />
+            <div className="panel-title" style={{ marginTop: 6 }}>Recent module activity</div>
+            {state.operations.slice(0, 4).map((o) => (
+              <div key={o.id} className="spread" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8, fontSize: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 650 }}>{o.title}</div>
+                  <div style={{ fontSize: 11, color: "var(--text-faint)" }}>{fmtDateTime(o.updatedAt)}</div>
+                </div>
+                <StateChip state={o.state} />
+              </div>
+            ))}
+            <div className="row" style={{ gap: 8, marginTop: 4 }}>
+              <button className="btn sm primary" onClick={() => { actions.grantDisclosure({ scope: `Aggregate composition of ${drill.symbol} treasury record`, grantedTo: `${ws.currentUser.name} (session)`, days: 7, note: "Drill-down aggregate view." }); setDrill(null); }}>Request aggregate disclosure</button>
+              <button className="btn sm ghost" onClick={() => setDrill(null)}>Close</button>
+            </div>
+            <div style={{ fontSize: 11, color: "var(--text-faint)" }}>Disclosure grants are scoped, time-boxed and recorded in the audit evidence trail{cn(" ")}</div>
+          </div>
+        ) : null}
+      </Drawer>
+
       {/* Budget modal */}
       <Modal open={newBudget} onClose={() => setNewBudget(false)} title="Create encrypted budget" subtitle="Stored as a policy-bound confidential allocation">
         <div className="stack-3">
@@ -228,6 +363,7 @@ export default function TreasuryPage() {
               <option value="grant-v1.4">grant-v1.4</option>
             </select>
           </Field>
+          <div className="mono" style={{ fontSize: 10.5, color: "var(--text-faint)", wordBreak: "break-all" }}>payload commitment: {simRef(`budget:${bName}:${bAmount}`)}</div>
           <button className="btn primary" onClick={() => { if (bName && bAmount > 0) { actions.createBudget({ name: bName, period: bPeriod, amountUsd: bAmount, policyVersion: bPolicy }); setBName(""); setNewBudget(false); } }}>
             Create encrypted budget
           </button>
@@ -243,6 +379,9 @@ export default function TreasuryPage() {
             <Field label="Recipient wallet" hint="Simulated address; addresses remain public metadata.">
               <input className="input mono" value={oRecipient} onChange={(e) => setORecipient(e.target.value)} placeholder="0x…" />
             </Field>
+          </div>
+          <div className="mono" style={{ fontSize: 10.5, color: "var(--text-faint)", wordBreak: "break-all" }}>
+            client payload → handle {simRef(`op:${oTitle}:${oAmount}`).slice(0, 30)}… · proof attached · <span style={{ color: "var(--warning)" }}>AES-GCM stand-in, not FHE</span>
           </div>
           <div className="row" style={{ gap: 8 }}>
             <IconBoundary size={14} style={{ color: "var(--warning)", flex: "none" }} />

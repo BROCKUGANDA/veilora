@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
 import { useWorkspace } from "@/lib/store";
 import { fmtUsd, timeAgo } from "@/lib/format";
 import { Badge, Card, PageHead, StateChip, Stat, SimBadge, type BadgeVariant } from "@/components/ui";
-import { Sparkline, FlowGraph } from "@/components/charts";
-import { IconPayroll, IconAgents, IconIncident, IconArrowRight, IconLock } from "@/components/Icons";
+import { Sparkline, FlowGraph, Gauge } from "@/components/charts";
+import { IconPayroll, IconAgents, IconIncident, IconArrowRight, IconLock, IconBoundary } from "@/components/Icons";
 
 export default function CommandCenter() {
   const ws = useWorkspace();
@@ -20,6 +21,17 @@ export default function CommandCenter() {
   const program = state.programs[0];
   const approvedApps = program.applications.filter((a) => a.status === "approved");
   const allocated = approvedApps.reduce((s, a) => s + (a.allocatedUsd ?? 0), 0);
+
+  /* spotlight analytics (deterministic references) */
+  const topAsset = useMemo(() => state.assets.reduce((a, b) => (a.usdReference > b.usdReference ? a : b)), [state.assets]);
+  const topShare = publicTotal > 0 ? topAsset.usdReference / publicTotal : 0;
+  const monthlyBurn = 24000; /* reference burn — matches the runway calculator default */
+  const runway = publicTotal / monthlyBurn;
+  const activePolicies = state.policies.filter((p) => p.active).length;
+  const health = Math.round((0.45 * Math.min(1, runway / 6) + 0.3 * (1 - topShare) + 0.25 * (activePolicies / Math.max(1, state.policies.length))) * 100);
+  const compBudget = state.budgets.find((b) => b.name === "Monthly compensation");
+  const burnPct = compBudget ? Math.round((compBudget.spentUsd / compBudget.amountUsd) * 100) : 0;
+  const pulse = state.audit.slice(0, 6);
 
   return (
     <div className="page">
@@ -56,6 +68,53 @@ export default function CommandCenter() {
           </div>
         </Stat>
       </div>
+
+      {/* SPOTLIGHT ROW — health, budget burn, pulse */}
+      <div className="grid mt-4 grid3">
+        <Card title="Treasury health" subtitle="Runway · concentration · policy coverage">
+          <div className="row" style={{ gap: 14, alignItems: "center" }}>
+            <Gauge value={health} max={100} label="score" />
+            <div className="stack-2" style={{ fontSize: 11.5, color: "var(--text-muted)", flex: 1 }}>
+              <div className="spread"><span>Runway</span><span className="num" style={{ color: runway >= 6 ? "var(--verified)" : "var(--warning)" }}>{runway.toFixed(1)} mo</span></div>
+              <div className="spread"><span>Top asset</span><span className="num" style={{ color: topShare > 0.4 ? "var(--warning)" : undefined }}>{Math.round(topShare * 100)}%</span></div>
+              <div className="spread"><span>Policies</span><span className="num">{activePolicies}/{state.policies.length}</span></div>
+            </div>
+          </div>
+        </Card>
+        <Card title="Budget burn spotlight" subtitle={compBudget ? `${compBudget.name} · ${compBudget.period}` : "—"} actions={<Link href="/treasury" className="btn sm ghost" style={{ textDecoration: "none" }}>Budgets</Link>}>
+          {compBudget ? (
+            <div className="stack-3">
+              <div className="spread" style={{ fontSize: 12.5 }}>
+                <span className="num" style={{ fontWeight: 700 }}>{fmtUsd(compBudget.spentUsd)}</span>
+                <span className="num" style={{ color: "var(--text-muted)" }}>of {fmtUsd(compBudget.amountUsd)}</span>
+              </div>
+              <div className="progress"><i style={{ width: `${Math.min(100, burnPct)}%`, background: burnPct >= 85 ? "var(--warning)" : "var(--grad-amethyst)" }} /></div>
+              <div className="row-wrap" style={{ gap: 6 }}>
+                <Badge variant={burnPct >= 85 ? "warning" : "verified"}>{burnPct}% consumed</Badge>
+                <Badge variant="default" className="num">projection {(compBudget.amountUsd - compBudget.spentUsd) > 0 ? fmtUsd(compBudget.amountUsd - compBudget.spentUsd, { compact: true }) + " headroom" : "exhausted"}</Badge>
+              </div>
+              <div style={{ fontSize: 10.5, color: "var(--text-faint)" }}>Policy FHE.le(FHE.sum(entries), budget) gates every payroll batch against this envelope (simulated).</div>
+            </div>
+          ) : null}
+        </Card>
+        <Card title="Organization pulse" subtitle="Latest evidence events across modules">
+          <div className="stack-2" style={{ maxHeight: 132, overflowY: "auto" }}>
+            {pulse.map((e) => (
+              <div key={e.id} className="spread" style={{ fontSize: 11.5 }}>
+                <span className="mono" style={{ color: "var(--iris)", whiteSpace: "nowrap" }}>{e.action}</span>
+                <span style={{ color: "var(--text-faint)", marginLeft: "auto", whiteSpace: "nowrap" }}>{timeAgo(e.at)}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      {topShare > 0.4 ? (
+        <div className="sim-banner mt-3" style={{ background: "rgba(230,180,80,0.08)", borderColor: "rgba(230,180,80,0.4)", color: "var(--warning)" }}>
+          <IconBoundary size={14} />
+          <span><strong>Allocation guard:</strong> {topAsset.symbol} is {Math.round(topShare * 100)}% of reference composition — above the 40% guideline. Review diversification in Veil Treasury.</span>
+        </div>
+      ) : null}
 
       <div className="grid mt-4 grid2a">
         <div className="stack-4">

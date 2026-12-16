@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { KnotCanvas } from "@/components/KnotCanvas";
 import { FlowGraph } from "@/components/charts";
-import { Badge } from "@/components/ui";
+import { Badge, Field, Modal } from "@/components/ui";
 import {
   IconTreasury, IconPayroll, IconGrants, IconProcurement, IconAgents,
   IconIntelligence, IconLock, IconEyeOff, IconArrowRight, IconShield, IconGlobe, IconBoundary, IconZap,
@@ -48,6 +49,9 @@ const PRICING = [
 ];
 
 export function LandingClient() {
+  const [walkOpen, setWalkOpen] = useState(false);
+  const [walkSent, setWalkSent] = useState(false);
+  const [wName, setWName] = useState(""); const [wOrg, setWOrg] = useState(""); const [wEmail, setWEmail] = useState("");
   return (
     <>
       {/* HERO */}
@@ -70,6 +74,7 @@ export function LandingClient() {
           <Link href="/command" className="btn primary lg" style={{ textDecoration: "none" }}>
             Enter the platform <IconArrowRight size={15} />
           </Link>
+          <button className="btn ghost lg" onClick={() => { setWalkOpen(true); setWalkSent(false); }}>Book a walkthrough</button>
           <a href="#engine" className="btn ghost lg" style={{ textDecoration: "none" }}>How confidential execution works</a>
         </div>
         <div className="hero-knot" style={{ maxWidth: 640, margin: "10px auto 0" }}>
@@ -242,6 +247,33 @@ export function LandingClient() {
         VEILORA · Confidential Financial Operations Infrastructure · NOCTURNE design language<br />
         Sandbox preview — simulated cryptography, settlement and data. BNB Smart Chain · Zama fhEVM · AI Azimara.
       </footer>
+
+      {/* walkthrough request modal */}
+      <Modal
+        open={walkOpen}
+        onClose={() => setWalkOpen(false)}
+        title={walkSent ? "Walkthrough requested" : "Book a walkthrough"}
+        subtitle={walkSent ? "Nothing was transmitted — this sandbox runs entirely client-side. You can explore the platform right now." : "Tell us who you are — the request stays on your device in this sandbox demo."}
+      >
+        {walkSent ? (
+          <div className="stack-3">
+            <div style={{ border: "1px solid var(--border-verified)", background: "rgba(64,217,177,0.06)", borderRadius: "var(--r-md)", padding: "14px 16px", fontSize: 12.5, color: "var(--text-secondary)" }}>
+              Reference <span className="mono" style={{ color: "var(--iris)" }}>wlk_{Math.abs(wName.length * 7919 + wOrg.length * 31).toString(16)}</span> recorded locally. In production this reaches the VEILORA team by encrypted relay.
+            </div>
+            <Link href="/command" className="btn primary" style={{ textDecoration: "none" }}>Explore the platform now <IconArrowRight size={14} /></Link>
+          </div>
+        ) : (
+          <div className="stack-3">
+            <div className="grid grid2b">
+              <Field label="Name"><input className="input" value={wName} onChange={(e) => setWName(e.target.value)} placeholder="Ada Lovelace" /></Field>
+              <Field label="Organization"><input className="input" value={wOrg} onChange={(e) => setWOrg(e.target.value)} placeholder="Azimara Foundation" /></Field>
+            </div>
+            <Field label="Work email"><input className="input" value={wEmail} onChange={(e) => setWEmail(e.target.value)} placeholder="ada@example.org" /></Field>
+            <button className="btn primary" disabled={!wName || !wEmail} onClick={() => setWalkSent(true)}>Request walkthrough</button>
+            <div style={{ fontSize: 11, color: "var(--text-faint)" }}>Honesty note: this demo form performs no network request — the data never leaves your browser.</div>
+          </div>
+        )}
+      </Modal>
     </>
   );
 }
