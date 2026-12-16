@@ -12,7 +12,8 @@ import {
   type LiveHealth,
   type LiveTreasuryState,
 } from "@/lib/live/api";
-import { labelHash, uniqueLabelHash } from "@/lib/live/chain";
+import { addressUrl, labelHash, uniqueLabelHash } from "@/lib/live/chain";
+import { DEPLOYMENT, EVIDENCE, type ContractName } from "@/lib/chain/deployment";
 import { Badge, Card, Field, KV, PageHead } from "@/components/ui";
 import { Notice, TxLink } from "@/components/live/LiveBits";
 
@@ -152,8 +153,8 @@ export default function LiveOverviewPage() {
                   <button className="btn primary sm" onClick={createOrg} disabled={creating || !l.canTransact || name.trim().length < 2}>
                     {creating ? "Registering on-chain…" : "Register organization on-chain"}
                   </button>
-                  {!l.canTransact && l.live ? <span style={{ fontSize: 11.5, color: "var(--text-faint)" }}>Requires connected wallet, SIWE session on chain 97, and active live mode.</span> : null}
                 </div>
+                {!l.canTransact && l.live ? <div style={{ fontSize: 11.5, color: "var(--text-faint)", lineHeight: 1.4 }}>Requires connected wallet, SIWE session on chain 97, and active live mode.</div> : null}
                 {createError ? <Notice tone="critical">{createError}</Notice> : null}
                 {createdTx ? (
                   <Notice tone="success" title="Organization registered">
@@ -232,6 +233,52 @@ export default function LiveOverviewPage() {
             </Card>
           </div>
         </div>
+
+        <Card
+          title="Deployed contracts — BSC testnet (chain 97)"
+          subtitle={`Manifest ${DEPLOYMENT.status} · block ${DEPLOYMENT.blockNumber ?? "—"} · deployer ${DEPLOYMENT.deployer ?? "—"}`}
+        >
+          <div className="grid grid2b" style={{ gap: 14 }}>
+            {(Object.entries(DEPLOYMENT.contracts) as [ContractName, `0x${string}`][]).map(([contractName, address]) => (
+              <div key={contractName} style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 600 }}>{contractName}</div>
+                <a
+                  href={addressUrl(address) ?? "#"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mono"
+                  style={{ fontSize: 11.5, color: "var(--iris)", wordBreak: "break-all" }}
+                >
+                  {address}
+                </a>
+              </div>
+            ))}
+          </div>
+          {EVIDENCE.payroll ? (
+            <div className="stack-2 mt-4">
+              <div className="field-label">Seeded on-chain evidence — encrypted payroll batch #{EVIDENCE.payroll.batchId ?? "1"}</div>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+                {EVIDENCE.payroll.entryCount ?? 24} encrypted entries · budget verdict {String(EVIDENCE.payroll.verdict?.budgetPassed)} · cap verdict{" "}
+                {String(EVIDENCE.payroll.verdict?.capPassed)} · settled in {EVIDENCE.payroll.settleChunks ?? 3} HCU-safe chunks · grant #{EVIDENCE.grant?.grantId ?? "1"} disbursed
+              </div>
+              <div className="row-wrap" style={{ gap: 16, fontSize: 12 }}>
+                {([
+                  ["batch created", EVIDENCE.payroll.txHashes?.batchCreated],
+                  ["FHE policy verdict", EVIDENCE.payroll.txHashes?.policyVerdict],
+                  ["approval request", EVIDENCE.payroll.txHashes?.approvalRequest],
+                  ["settled (final chunk)", EVIDENCE.payroll.txHashes?.settled],
+                  ["disclosure ACL", EVIDENCE.payroll.txHashes?.disclosure],
+                  ["grant disbursed", EVIDENCE.payroll.txHashes?.grantDisbursed],
+                ] as [string, string | undefined][]).filter(([, hash]) => Boolean(hash)).map(([label, hash]) => (
+                  <span key={label} className="row" style={{ gap: 6 }}>
+                    <span style={{ color: "var(--text-muted)" }}>{label}</span>
+                    <TxLink hash={hash} />
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </Card>
       </div>
     </div>
   );

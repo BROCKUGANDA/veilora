@@ -235,5 +235,38 @@ describe("VeilPayrollManager (flagship confidential payroll)", () => {
     const { budget, cap } = await approveAndFinalize(batchId);
     assert.equal(budget.clearValue, true);
     assert.equal(cap.clearValue, true);
+
+    // Complete the batch in HCU-safe chunks: each tx resets Zama's transient depth meter.
+    await suite.wait(
+      await suite.payroll.write.finalizePolicyVerdict(
+        [
+          batchId,
+          budget.checkSignaturesArgs.abiEncodedCleartexts,
+          budget.checkSignaturesArgs.decryptionProof,
+          cap.checkSignaturesArgs.abiEncodedCleartexts,
+          cap.checkSignaturesArgs.decryptionProof,
+        ],
+        { account: owner.account.address },
+      ),
+    );
+    await suite.wait(await suite.payroll.write.requestBatchApproval([batchId], { account: alice.account.address }));
+    const approvalReq = await suite.approvalManager.read.requestCount();
+    await suite.wait(await suite.approvalManager.write.decide([approvalReq, true], { account: bob.account.address }));
+    await suite.wait(await suite.approvalManager.write.decide([approvalReq, true], { account: carol.account.address }));
+
+    let chunks = 0;
+    let settledMeta = await suite.payroll.read.getBatchMeta([batchId]);
+    while (settledMeta[2] !== 5) {
+      const settleTx = await suite.payroll.write.settleBatch([batchId], { account: owner.account.address });
+      await suite.wait(settleTx);
+      chunks += 1;
+      const settleHcu = await suite.fhevm.computeTransactionHCU(settleTx);
+      assert.ok(Number(settleHcu.globalHCU) < 20_000_000, `settle chunk HCU ${settleHcu.globalHCU} exceeded 20M`);
+      assert.ok(Number(settleHcu.maxHCUDepth) < 5_000_000, `settle chunk depth ${settleHcu.maxHCUDepth} exceeded 5M`);
+      settledMeta = await suite.payroll.read.getBatchMeta([batchId]);
+      assert.ok(chunks < 10, "chunked settlement did not converge");
+    }
+    assert.equal(chunks, 3);
+    assert.equal(Number(settledMeta[15]), 24);
   });
 });

@@ -1,5 +1,19 @@
 {
-  "status": "undeployed",
+  "status": "deployed",
   "chainId": 97,
-  "contracts": {}
+  "deployedAt": "2026-12-16T18:57:36.775Z",
+  "deployer": "0x06E3cfc7F29f91D9E4a7Fb06A40058094b3D6303",
+  "blockNumber": "148862636",
+  "contracts": {
+    "VeilConfidentialToken": "0xb644F4948778306CaD7265D76Ff84adb3297f324",
+    "VeilOrganizationRegistry": "0xDFD490C9F324db2098D2838C92644e7A54636c40",
+    "VeilPolicyEngine": "0x9B171D2402c436a7695d27D240002CaB0ca43208",
+    "VeilApprovalManager": "0xBcCBC2505F7A77A66CD024a5a33925f3bEDBcea6",
+    "VeilAuditRegistry": "0x3047ab8c78a8BecE00f14eDF310009BE7D58a840",
+    "VeilConfidentialTreasury": "0xAE513eBA9ac17E89dCC98193868b15FF813E99d0",
+    "VeilPayrollManager": "0xC1aaba107fB1fb38105278d5BFEcf105cf83FDcb",
+    "VeilGrantManager": "0x487b16e73F4B27e6576C1A7ec5E67f1e77cE4896",
+    "VeilProcurementManager": "0xe9b39172d5D6AAf7ba57F68DaC7498FEea1A3ecc",
+    "VeilPolicyGuard": "0x0B6b47Fdf6e73f043c810944bC8dd78713c09Fb4"
+  }
 }

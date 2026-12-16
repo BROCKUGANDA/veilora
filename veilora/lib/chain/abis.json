@@ -3218,6 +3218,31 @@
           "type": "uint256"
         },
         {
+          "indexed": false,
+          "internalType": "uint32",
+          "name": "settledCount",
+          "type": "uint32"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint32",
+          "name": "entryCount",
+          "type": "uint32"
+        }
+      ],
+      "name": "BatchSettlementProgress",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "batchId",
+          "type": "uint256"
+        },
+        {
           "indexed": true,
           "internalType": "address",
           "name": "grantee",
@@ -3406,6 +3431,19 @@
           "internalType": "bytes32",
           "name": "",
           "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "SETTLE_CHUNK_SIZE",
+      "outputs": [
+        {
+          "internalType": "uint32",
+          "name": "",
+          "type": "uint32"
         }
       ],
       "stateMutability": "view",
@@ -3672,6 +3710,11 @@
           "internalType": "bool",
           "name": "totalDisclosed",
           "type": "bool"
+        },
+        {
+          "internalType": "uint32",
+          "name": "settledCount",
+          "type": "uint32"
         }
       ],
       "stateMutability": "view",
@@ -3826,7 +3869,13 @@
         }
       ],
       "name": "settleBatch",
-      "outputs": [],
+      "outputs": [
+        {
+          "internalType": "uint32",
+          "name": "remaining",
+          "type": "uint32"
+        }
+      ],
       "stateMutability": "nonpayable",
       "type": "function"
     },

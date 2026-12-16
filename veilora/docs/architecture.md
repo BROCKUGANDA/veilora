@@ -5,9 +5,9 @@
 | Mode | Entry point | Cryptography | Chain | Persistence | Auth |
 | --- | --- | --- | --- | --- | --- |
 | **Sandbox** (default) | `/`, `/command`, `/payroll`, ... | WebCrypto AES-256-GCM simulation (`lib/simcrypto.ts`) — explicitly labeled SIM | None (SIM_ references) | Browser `localStorage` (`veilora.workspace.v2`) | Demo localStorage session (`veilora.auth.v1`) |
-| **Live** (preview now; writes when deployed) | `/live`, `/live/*` | Real Zama Protocol SDK `@zama-fhe/sdk@3.9.2` (client encryption, public + user decryption) against fhEVM v0.14 contracts | BNB Smart Chain testnet (chainId 97) | Server SQLite (`node:sqlite`) + verified chain events | Sign-In With Ethereum (EIP-4361) over HttpOnly cookie session |
+| **Live** (deployed on BSC testnet) | `/live`, `/live/*` | Real Zama Protocol SDK `@zama-fhe/sdk@3.9.2` (client encryption, public + user decryption) against fhEVM v0.14 contracts | BNB Smart Chain testnet (chainId 97) | Server SQLite (`node:sqlite`) + verified chain events | Sign-In With Ethereum (EIP-4361) over HttpOnly cookie session |
 
-`lib/mode.ts` computes `IS_LIVE = NEXT_PUBLIC_VEILORA_MODE==="live" && DEPLOYMENT.status==="deployed"`. The deployment manifest `contracts/deployments/bscTestnet.json` currently records `status: "undeployed"`, so `/live` runs in a read-only preview: wallet connect and SIWE sign-in work, on-chain writes stay disabled until a real deployment updates the manifest.
+`lib/mode.ts` computes `IS_LIVE = NEXT_PUBLIC_VEILORA_MODE==="live" && DEPLOYMENT.status==="deployed"`. The deployment manifest `contracts/deployments/bscTestnet.json` records `status: "deployed"` (10 verified contracts on chain 97, block 148862636), so `/live` runs on-chain live. `VeilPayrollManager.settleBatch` releases `SETTLE_CHUNK_SIZE = 8` entries per transaction and returns `remaining`; callers loop until zero so 24 entries settle in 3 transactions under Zama's 5M per-tx HCU depth limit.
 
 ## 2. Smart contracts (10, Hardhat 3 + Zama FHEVM v0.14)
 

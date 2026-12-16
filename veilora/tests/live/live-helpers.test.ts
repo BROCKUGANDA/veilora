@@ -26,8 +26,10 @@ describe("live chain helpers", () => {
     expect(shortHex("0x1234567890abcdef", 6, 4)).toBe("0x1234…cdef");
   });
 
-  it("throws a clear error when a contract is not in the manifest", () => {
-    expect(DEPLOYMENT.status).toBe("undeployed");
-    expect(() => contractAddress("VeilPayrollManager")).toThrow(/not configured/);
+  it("resolves every deployed contract from the manifest and rejects unknown names", () => {
+    expect(DEPLOYMENT.status).toBe("deployed");
+    expect(Object.keys(DEPLOYMENT.contracts).length).toBe(10);
+    expect(contractAddress("VeilPayrollManager")).toMatch(/^0x[0-9a-fA-F]{40}$/);
+    expect(() => contractAddress("MissingContract" as never)).toThrow(/not configured/);
   });
 });

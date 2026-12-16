@@ -18,7 +18,7 @@ The flagship project overview is in [`../README.md`](../README.md). Detailed doc
 | **Sandbox** (default) | `/`, `/command`, `/payroll`, `/treasury`, `/grants`, `/procurement`, `/agents`, `/intelligence`, `/activity`, `/approvals`, `/organization`, `/developer`, auth/pricing flows | Browser `localStorage` (`veilora.workspace.v2`), demo auth/billing explicitly simulated | AES-256-GCM WebCrypto simulation; `SIM_` references; **not** FHE |
 | **Live** (`/live/*`) | `/live`, `/live/payroll`, `/live/treasury`, `/live/approvals`, `/live/grants`, `/live/evidence`, `/live/organization`, `/live/developer` | Server SQLite (`VEILORA_DB_PATH`) + verified BSC testnet events | Real `@zama-fhe/sdk@3.9.2` client encryption/decryption, wagmi v2 + viem, fhEVM v0.14 contracts |
 
-`IS_LIVE` requires **both** `NEXT_PUBLIC_VEILORA_MODE=live` and `contracts/deployments/bscTestnet.json` with `status: "deployed"`. The manifest in this repository is `undeployed`, so `/live` runs as a read-only preview with an explicit banner; wallet connect and SIWE sign-in work, writes are disabled until contracts are really deployed.
+`IS_LIVE` requires **both** `NEXT_PUBLIC_VEILORA_MODE=live` and `contracts/deployments/bscTestnet.json` with `status: "deployed"`. The manifest in this repository is **deployed** on BSC testnet chain 97 (10 contracts, seeded 24-entry encrypted payroll + grant evidence); `/live` is on-chain live and `/api/v1/health` reports `mode: live`, `deployment.status: deployed`, `rpc.ok: true`.
 
 ## Commands
 
@@ -61,14 +61,14 @@ npm run build                  # compile + export ABIs into ../lib/chain/abis.js
 
 **Live client (`lib/live`, `app/(live)/live`)**
 - wagmi config for BSC testnet (97), live auth provider (connect wallet, chain switch, SIWE sign-in, org switch, sign-out), Zama SDK factory (`bscTestnet` chain preset + `web()` relayer), unified `useLive()` hook (viem writes with receipt checks, Zama encrypt, public decrypt, user decrypt).
-- Pages implementing the live workflows listed above with honest undeployed-manifest gating.
+- Pages implementing the live workflows listed above against the deployed BSC testnet contracts; chunked payroll settlement (`SETTLE_CHUNK_SIZE = 8`) stays under Zama's 5M HCU per-tx depth limit.
 
 **Infrastructure & QA**
 - `Dockerfile`, `docker-compose.yml`, `.env.example`, `playwright.config.ts`, `tests/` (Vitest + Playwright), `scripts/live-smoke.mjs`, CI workflow at `../.github/workflows/ci.yml`.
 
 ## Honest boundaries (do not skip)
 
-- Contracts are compiled and unit-tested but **not deployed** in this workspace; `contracts/deployments/bscTestnet.json` is `undeployed`. No address or tx hash in the repo is a real deployment.
+- Contracts are deployed on BSC testnet chain 97; `contracts/deployments/bscTestnet.json` records all 10 verified addresses and `contracts/deployments/bscTestnet.evidence.json` records the seeded payroll/grant transaction hashes.
 - Sandbox cryptography (`lib/simcrypto.ts`) is AES-256-GCM via WebCrypto, **not homomorphic**. `SIM_` refs and SIM badges are used everywhere; never treat sandbox evidence as on-chain proof.
 - Public metadata (wallet addresses, timing, gas, entry counts, verdict booleans) is visible on-chain by design. See the privacy/threat model.
 - ACL disclosure grants are persistent on-chain; expiry/revocation in the governance ledger is prospective only.

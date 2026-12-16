@@ -43,4 +43,4 @@ See `veilora/.env.example`. Required in production: `VEILORA_DB_PATH`, `BSC_TEST
 - Contracts are unaudited; do not deploy to mainnet without an audit and multisig ownership.
 - No rate-limit storage beyond in-process memory for session nonce and API keys; for multi-instance deployments use Redis or edge rate limiting.
 - SQLite is single-node; PostgreSQL migration is required for horizontal scale.
-- Live mode on-chain deployment manifest is currently `undeployed` in this repository.
+- Live mode is deployed on BSC testnet (chain 97, 10 contracts, seeded 24-entry payroll + grant evidence); the sandbox remains explicitly simulated and separately labelled. `VeilPayrollManager.settleBatch` settles up to 8 entries per transaction to stay below Zama's 5M per-transaction HCU depth limit.

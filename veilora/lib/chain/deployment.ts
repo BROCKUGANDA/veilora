@@ -1,5 +1,6 @@
 /* Deployment manifest + chain configuration shared by client and server. */
 import raw from "../../contracts/deployments/bscTestnet.json";
+import rawEvidence from "../../contracts/deployments/bscTestnet.evidence.json";
 
 export type ContractName =
   | "VeilConfidentialToken"
@@ -23,6 +24,28 @@ export interface DeploymentManifest {
 }
 
 export const DEPLOYMENT: DeploymentManifest = raw as DeploymentManifest;
+
+export interface DeploymentEvidence {
+  generatedAt?: string;
+  deployer?: string;
+  approver?: string;
+  payroll?: {
+    batchId?: string;
+    entryCount?: number;
+    settleChunks?: number;
+    approvalRequestId?: string;
+    verdict?: { budgetPassed: boolean; capPassed: boolean };
+    txHashes?: Record<string, string>;
+  };
+  grant?: {
+    grantId?: string;
+    recipient?: string;
+    approvalRequestId?: string;
+    txHashes?: Record<string, string>;
+  };
+}
+
+export const EVIDENCE = rawEvidence as DeploymentEvidence;
 
 export const BSC_TESTNET_CHAIN_ID = 97;
 export const BSC_EXPLORER_TX = "https://testnet.bscscan.com/tx/";

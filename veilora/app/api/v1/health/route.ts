@@ -10,8 +10,8 @@ export async function GET() {
   if (DEPLOYED) {
     try {
       const client = getChainClient();
-      const chainId = await Promise.race([client.getChainId(), new Promise<number>((_, reject) => setTimeout(() => reject(new Error("timeout")), 2000))]);
-      const blockNumber = await Promise.race([client.getBlockNumber(), new Promise<bigint>((_, reject) => setTimeout(() => reject(new Error("timeout")), 2000))]);
+      const chainId = await Promise.race([client.getChainId(), new Promise<number>((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000))]);
+      const blockNumber = await Promise.race([client.getBlockNumber(), new Promise<bigint>((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000))]);
       rpc = { ok: true, chainId, blockNumber: blockNumber.toString() };
     } catch (err) {
       rpc = { ok: false, error: String((err as Error)?.message ?? err) };

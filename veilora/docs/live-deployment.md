@@ -39,7 +39,7 @@ VEILORA_DB_PATH=./.data/veilora.db
 VEILORA_CRON_SECRET=<random-secret>
 ```
 
-`lib/mode.ts` enables live writes only when **both** `NEXT_PUBLIC_VEILORA_MODE=live` and `contracts/deployments/bscTestnet.json` has `status: "deployed"`. Until then `/live` shows an honest preview banner and disables writes; `/api/v1/health` reports the undeployed state.
+`lib/mode.ts` enables live writes only when **both** `NEXT_PUBLIC_VEILORA_MODE=live` and `contracts/deployments/bscTestnet.json` has `status: "deployed"`. The current manifest is deployed (10 contracts, chain 97, block 148862636) and `/api/v1/health` reports `mode: live`, `deployment.status: deployed`, `rpc.ok: true`.
 
 ## 3. Database & migrations
 
@@ -81,7 +81,7 @@ Set `NEXT_PUBLIC_VEILORA_MODE=live` and `BSC_TESTNET_RPC_URL` in the compose env
 
 ## 7. Known limitations (documented, never hidden)
 
-- Deployment manifest in this repository is `undeployed`; live contracts still need a funded deployer to run the push-button deployment above.
+- The live manifest is deployed at block 148862636 on BSC testnet; redeploying requires updating `contracts/deployments/bscTestnet.json` and rebuilding. `VeilPayrollManager.settleBatch` is chunked (`SETTLE_CHUNK_SIZE = 8`) to respect Zama's 5M per-tx HCU depth limit; 24 entries settle in 3 transactions.
 - `VeilConfidentialToken` is a demo settlement asset (not ERC-20/ERC-7984). `confidentialTransferFrom` is module-gated; there is no DEX or fiat off-ramp.
 - User decryption ACL grants are persistent on-chain; expiry/revocation in the ledger is prospective governance metadata only.
 - Public metadata (addresses, timing, gas, entry counts, verdict booleans) remains visible; see `docs/privacy-and-threat-model.md`.

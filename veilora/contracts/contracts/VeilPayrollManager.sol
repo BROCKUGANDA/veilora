@@ -21,6 +21,8 @@ contract VeilPayrollManager is ZamaMultiChainConfig {
     bytes32 public constant EVIDENCE_DISCLOSURE = keccak256("disclosure");
 
     uint32 public constant MAX_ENTRIES = 24;
+    /// @notice Entries released per settlement transaction, keeping sequential HCU depth under Zama's 5M per-tx cap.
+    uint32 public constant SETTLE_CHUNK_SIZE = 8;
 
     enum BatchState {
         None,
@@ -47,6 +49,7 @@ contract VeilPayrollManager is ZamaMultiChainConfig {
         BatchState state;
         address creator;
         uint32 entryCount;
+        uint32 settledCount;
         euint64 total;
         ebool budgetOk;
         ebool capOk;
@@ -90,6 +93,7 @@ contract VeilPayrollManager is ZamaMultiChainConfig {
         uint256 indexed batchId, bool budgetPassed, bool capPassed, bytes32 indexed policyVersion
     );
     event BatchApprovalRequested(uint256 indexed batchId, uint256 indexed requestId);
+    event BatchSettlementProgress(uint256 indexed batchId, uint32 settledCount, uint32 entryCount);
     event BatchSettled(uint256 indexed batchId, bytes32 totalHandle, uint32 entryCount);
     event DisclosureGranted(uint256 indexed batchId, address indexed grantee, bytes32 totalHandle);
 
@@ -260,30 +264,43 @@ contract VeilPayrollManager is ZamaMultiChainConfig {
         emit BatchApprovalRequested(batchId, requestId);
     }
 
-    function settleBatch(uint256 batchId) external {
+    /// @notice Releases up to SETTLE_CHUNK_SIZE encrypted entries per transaction.
+    /// @dev Call repeatedly until it returns 0. Each transaction resets Zama's transient HCU depth
+    ///      meter, so 24 entries settle in 3 transactions instead of hitting HCUTransactionDepthLimitExceeded.
+    /// @return remaining Entries still awaiting release (0 when the batch reaches Settled).
+    function settleBatch(uint256 batchId) external returns (uint32 remaining) {
         Batch storage b = _batches[batchId];
         if (b.state != BatchState.PendingApproval) revert InvalidState();
         _requireController(b.orgId);
         if (!approvalManager.isApproved(b.approvalRequestId)) revert NotAuthorized();
 
-        b.state = BatchState.Settled;
         uint32 n = b.entryCount;
-        for (uint256 i = 0; i < n; ++i) {
+        uint32 start = b.settledCount;
+        uint32 end = start + SETTLE_CHUNK_SIZE;
+        if (end > n) end = n;
+        for (uint256 i = start; i < end; ++i) {
             euint64 amount = b.amounts[i];
             FHE.allowTransient(amount, address(treasury));
             treasury.release(b.orgId, b.recipients[i], amount);
         }
+        b.settledCount = end;
+        remaining = n - end;
 
-        auditRegistry.recordEvidence(
-            b.orgId,
-            MODULE_PAYROLL,
-            bytes32(batchId),
-            EVIDENCE_SETTLED,
-            b.policyVersion,
-            keccak256(abi.encode(batchId, b.approvalRequestId, FHE.toBytes32(b.total))),
-            FHE.toBytes32(b.total)
-        );
-        emit BatchSettled(batchId, FHE.toBytes32(b.total), n);
+        if (remaining == 0) {
+            b.state = BatchState.Settled;
+            auditRegistry.recordEvidence(
+                b.orgId,
+                MODULE_PAYROLL,
+                bytes32(batchId),
+                EVIDENCE_SETTLED,
+                b.policyVersion,
+                keccak256(abi.encode(batchId, b.approvalRequestId, FHE.toBytes32(b.total))),
+                FHE.toBytes32(b.total)
+            );
+            emit BatchSettled(batchId, FHE.toBytes32(b.total), n);
+        } else {
+            emit BatchSettlementProgress(batchId, end, n);
+        }
     }
 
     /// @notice Grants user-decryption ACL access to the batch aggregate only (never individual entries).
@@ -345,7 +362,8 @@ contract VeilPayrollManager is ZamaMultiChainConfig {
             bool capPassed,
             bool verdictFinalized,
             uint256 approvalRequestId,
-            bool totalDisclosed
+            bool totalDisclosed,
+            uint32 settledCount
         )
     {
         Batch storage b = _batches[batchId];
@@ -364,7 +382,8 @@ contract VeilPayrollManager is ZamaMultiChainConfig {
             b.capPassed,
             b.verdictFinalized,
             b.approvalRequestId,
-            b.totalDisclosed
+            b.totalDisclosed,
+            b.settledCount
         );
     }
 

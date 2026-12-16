@@ -235,7 +235,21 @@ async function main() {
   txHashes.decisionApprover = (await send(approver, A.VeilApprovalManager, ABIS.VeilApprovalManager, "decide", [approvalRequestId, true])).txHash;
   const approved = await read<boolean>(owner, A.VeilApprovalManager, ABIS.VeilApprovalManager, "isApproved", [approvalRequestId]);
   if (!approved) throw new Error("Approval not finalized");
-  txHashes.settled = (await send(owner, A.VeilPayrollManager, ABIS.VeilPayrollManager, "settleBatch", [batchId])).txHash;
+  // Zama's 5M per-tx HCU depth limit caps a single settleBatch call to SETTLE_CHUNK_SIZE entries;
+  // each transaction resets the transient depth meter, so 24 entries settle in three verified chunks.
+  let settleChunks = 0;
+  let settledMeta = await read<readonly unknown[]>(owner, A.VeilPayrollManager, ABIS.VeilPayrollManager, "getBatchMeta", [batchId]);
+  while (Number(settledMeta[15]) < Number(settledMeta[3])) {
+    const chunk = await send(owner, A.VeilPayrollManager, ABIS.VeilPayrollManager, "settleBatch", [batchId]);
+    settleChunks += 1;
+    txHashes[`settledChunk${settleChunks}`] = chunk.txHash;
+    txHashes.settled = chunk.txHash;
+    settledMeta = await read<readonly unknown[]>(owner, A.VeilPayrollManager, ABIS.VeilPayrollManager, "getBatchMeta", [batchId]);
+    if (Number(settledMeta[15]) < Number(settledMeta[3]) && settleChunks >= 10) {
+      throw new Error(`Settlement stalled at ${String(settledMeta[15])}/${String(settledMeta[3])} entries`);
+    }
+  }
+  if (Number(settledMeta[2]) !== 5) throw new Error(`Batch not Settled: state ${String(settledMeta[2])}`);
 
   console.log("6/8 Granting authorized aggregate disclosure to auditor");
   txHashes.disclosure = (await send(owner, A.VeilPayrollManager, ABIS.VeilPayrollManager, "grantDisclosure", [batchId, auditor])).txHash;
@@ -275,6 +289,7 @@ async function main() {
       batchId: batchId.toString(),
       periodLabel: "December 2026",
       entryCount: CONTRIBUTOR_SEED.length,
+      settleChunks,
       entries: CONTRIBUTOR_SEED.map(([name, team], i) => ({ name, team, recipient: recipients[i] })),
       approvalRequestId: approvalRequestId.toString(),
       verdict: { budgetPassed, capPassed },

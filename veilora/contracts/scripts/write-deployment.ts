@@ -1,6 +1,6 @@
 /* Verifies an Ignition deployment on BNB Smart Chain testnet and writes deployments/bscTestnet.json.
    Run after: npx hardhat ignition deploy --profile production --network bscTestnet ignition/modules/Veilora.ts */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createPublicClient, http, isAddress, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -30,10 +30,21 @@ async function main() {
   const chainId = await client.getChainId();
   if (chainId !== 97) throw new Error(`Expected BSC testnet chainId 97, got ${chainId}`);
 
-  const ignitionFile = join(CONTRACTS_DIR, "ignition", "deployments", `chain-${chainId}`, "deployed_addresses.json");
-  if (!existsSync(ignitionFile)) {
-    throw new Error(`Ignition deployment not found at ${ignitionFile}. Deploy first.`);
+  const deploymentsDir = join(CONTRACTS_DIR, "ignition", "deployments");
+  let ignitionFile = "";
+  if (process.env.IGNITION_DEPLOYMENT_ID) {
+    ignitionFile = join(deploymentsDir, process.env.IGNITION_DEPLOYMENT_ID, "deployed_addresses.json");
+  } else if (existsSync(deploymentsDir)) {
+    const candidates = readdirSync(deploymentsDir)
+      .map((name) => join(deploymentsDir, name, "deployed_addresses.json"))
+      .filter((p) => existsSync(p))
+      .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+    ignitionFile = candidates[0] ?? "";
   }
+  if (!ignitionFile || !existsSync(ignitionFile)) {
+    throw new Error(`No Ignition deployment found under ${deploymentsDir}. Deploy first.`);
+  }
+  console.log(`Using Ignition deployment: ${ignitionFile.replace(CONTRACTS_DIR + "\\\\", "").replace(CONTRACTS_DIR + "/", "")}`);
   const raw = JSON.parse(readFileSync(ignitionFile, "utf8")) as Record<string, string>;
   const contracts: Record<string, string> = {};
   for (const name of CONTRACT_NAMES) {

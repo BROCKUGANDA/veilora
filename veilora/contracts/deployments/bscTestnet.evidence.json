@@ -1,0 +1,193 @@
+{
+  "network": "bscTestnet",
+  "chainId": 97,
+  "generatedAt": "2026-12-16T19:00:32.961Z",
+  "explorerBase": "https://testnet.bscscan.com/tx/",
+  "orgId": "0x9ba06d2035d4fd3cc06bec4a0cd14eabfceba9a2206e56f03f6306daf72227cf",
+  "deployer": "0x06E3cfc7F29f91D9E4a7Fb06A40058094b3D6303",
+  "approver": "0x1F22e1Abd01cd1Bc40cc0f93De857A80DcED9bd2",
+  "auditor": "0x1F22e1Abd01cd1Bc40cc0f93De857A80DcED9bd2",
+  "policyVersions": {
+    "payroll": {
+      "policyId": "0x914acc36c7ee2266623695b15cc39b8e1b160c2dd6c3ecdb133d01e5a875d222",
+      "version": "0x01810348538603061e8a1aa06b6a9dee45a0e6231efab39eeba56015bab9e950",
+      "config": {
+        "budgetUsd": 80000,
+        "perContributorCapUsd": 6000
+      }
+    },
+    "grant": {
+      "policyId": "0xa72fd109f1975359ff67bd5ebe67fb335d4d285dc5067f5b17f0aaa21f3d5084",
+      "version": "0x81e7c2d74472757ea4aaff9b6164f2ab1459f7e16987fc18dcdd5c356dd8d817",
+      "config": {
+        "programCeilingUsd": 250000
+      }
+    }
+  },
+  "payroll": {
+    "batchId": "1",
+    "periodLabel": "December 2026",
+    "entryCount": 24,
+    "settleChunks": 3,
+    "entries": [
+      {
+        "name": "Amara Okafor",
+        "team": "Engineering",
+        "recipient": "0xC8C14A29Cf83A533c2A25102B862Bf33FdAE26E8"
+      },
+      {
+        "name": "Dmitri Volkov",
+        "team": "Engineering",
+        "recipient": "0xb49F1B20e5714998844aDcace07b35A739aB30EF"
+      },
+      {
+        "name": "Yuki Tanaka",
+        "team": "Design",
+        "recipient": "0xd2f57675B539eDb4e8796d4C90d7b141fe7Ba84F"
+      },
+      {
+        "name": "Leila Haddad",
+        "team": "Engineering",
+        "recipient": "0xE346CDD128C612e98e5b577FBf9d0BcF9771fb42"
+      },
+      {
+        "name": "Samuel Osei",
+        "team": "Research",
+        "recipient": "0x0133BE53cAB78edb01B10e808C354f094977988F"
+      },
+      {
+        "name": "Ingrid Larsen",
+        "team": "Operations",
+        "recipient": "0xe884Bfec7caC06cD207A64d1Cc31407A70BBC31B"
+      },
+      {
+        "name": "Rohan Mehta",
+        "team": "Engineering",
+        "recipient": "0xAcfB1FE5e87da33236552108DA0AC70865330eee"
+      },
+      {
+        "name": "Camille Dubois",
+        "team": "Community",
+        "recipient": "0x220C8Ef6C83DEb8725168Aa1FB8C11aFbAB23c6a"
+      },
+      {
+        "name": "Diego Fernández",
+        "team": "Engineering",
+        "recipient": "0xec8FAA00857F3CA3Bfc6b4486fc44D022a41D302"
+      },
+      {
+        "name": "Mei-Ling Wu",
+        "team": "Research",
+        "recipient": "0x5C34810DfB37208Be4Ef6E9c93161D759D52236a"
+      },
+      {
+        "name": "Kwame Mensah",
+        "team": "Engineering",
+        "recipient": "0xC681DF2D3B8b751cb9830671a4e39F94F5B9E5EA"
+      },
+      {
+        "name": "Anastasia Petrova",
+        "team": "Design",
+        "recipient": "0xDC58717f84bdfe9Dcc3EC3D1ECd6C4E0F5ce97c7"
+      },
+      {
+        "name": "Tomás Silva",
+        "team": "Operations",
+        "recipient": "0xCF34b62E4057d398FFA30BEd6819Fd05EdE35e66"
+      },
+      {
+        "name": "Freya Johansson",
+        "team": "Engineering",
+        "recipient": "0x952e90677ea0a3533826C864344f3b65076e1cF3"
+      },
+      {
+        "name": "Omar Farouk",
+        "team": "Security",
+        "recipient": "0x305AaeE23dFBaa55c9eFed7dF78154B97e583Ec7"
+      },
+      {
+        "name": "Isabella Ricci",
+        "team": "Engineering",
+        "recipient": "0x294Dce430A9B7e8513F57E533d100D79961CD519"
+      },
+      {
+        "name": "Chen Wei",
+        "team": "Community",
+        "recipient": "0x04B3608b9D0b4db251F5225aD21e3Ee5EAE67157"
+      },
+      {
+        "name": "Nadia Rahman",
+        "team": "Research",
+        "recipient": "0x42673fb7F551eB71E6C2E6B4F7F7401e19890c6E"
+      },
+      {
+        "name": "Lucas Moreau",
+        "team": "Design",
+        "recipient": "0xe474584549C34cee90cD1159314143e606D44898"
+      },
+      {
+        "name": "Zainab Al-Rashid",
+        "team": "Engineering",
+        "recipient": "0x7d6Fe1bB3a5D5D6aC7113480948185767718f23C"
+      },
+      {
+        "name": "Ethan Brooks",
+        "team": "Operations",
+        "recipient": "0xdcf073647786A2c6a1fA0d94080e1090e2292F24"
+      },
+      {
+        "name": "Katarzyna Nowak",
+        "team": "Engineering",
+        "recipient": "0x809C845d3EAD88f316100Ec84a7AEd2379D0BEEA"
+      },
+      {
+        "name": "Josip Kovač",
+        "team": "Infrastructure",
+        "recipient": "0xc3f48fd7fA22ddAA4FD96c6E521C1457e73BCaaC"
+      },
+      {
+        "name": "Aisha Bello",
+        "team": "Security",
+        "recipient": "0xC0e3BD86035B8CD7d0662825E7A10d48774B7581"
+      }
+    ],
+    "approvalRequestId": "1",
+    "verdict": {
+      "budgetPassed": true,
+      "capPassed": true
+    },
+    "batchCreatedBlock": "148862833",
+    "txHashes": {
+      "orgRegister": "0x3c464c2575ef4964660ed1e4eb3c827df01f5113f1a61216b925ca035a4d279d",
+      "policy_0x01810348": "0x1775088d7f1d6fd803fad3ac49c350eb388c7abecdd18c81811529c815db3a1e",
+      "policy_0x81e7c2d7": "0x40a7959ae1dc4703f3495535fbb2563b5c8758ea8f8829c4cfd0b7ce4262cc4f",
+      "grantApproverRole": "0xaeedf411a833d9fcd5245e78273104bfd3f621b9cf6babbcd33b82752156025f",
+      "tokenMint": "0x0963ec9c8cd64c4d36bbf426767b597a9207c41434cf66870971a000b48b2bbf",
+      "treasuryFund": "0xb12aa6974c6d1d37c0a242d807c08e5db26679ada0407a6b8ee3f8739fb24d59",
+      "treasuryBudget": "0x669600de92ebb2272702044302278894ce2d7a23092816d4180593812c7a11f9",
+      "payrollSetPolicy": "0x59f0bd865d5efbccedc8fb339420abf8409bb3a52e8f816b741130d4a9fc94d8",
+      "batchCreated": "0xcf6e1ae2c850dda67d3284151340f3833e10bbd59fc8425bd503315b6ffb38e1",
+      "policyVerdict": "0xc798a9254111a82ce8995ca64595ec9e3f5fe9b2d081fc8d188a45b29f284b95",
+      "approvalRequest": "0x866697976cf0f02d6dc1efa2230ef6f84a7ad9f8e71b7b02f1609873e85c7f61",
+      "decisionOwner": "0xbc11326ef8b9335076dc66611e9721164d6227e999ca7885705d88ae1407f195",
+      "decisionApprover": "0x54f697ac1ee80e63812dd4bfbce8a79779c594006f84d71a638748d848c6880f",
+      "settledChunk1": "0x446bb76372e84938b5a7308148a5f96c5d248b36495f3f395323fb6e9c6f64b8",
+      "settled": "0xf3b0ad51de62cbaf196e9dc155c9ebf1cf1d487badd18877c94a639ad1665b91",
+      "settledChunk2": "0x0282574df8eeba9c3a8685e6c99a9378ce23af6b4fa31353387a2e8d746d2b9b",
+      "settledChunk3": "0xf3b0ad51de62cbaf196e9dc155c9ebf1cf1d487badd18877c94a639ad1665b91",
+      "disclosure": "0xa4715dde6be9d0582a39b05ad860336aba0cf4e22b5567ddeaeb03a0150b6a44",
+      "grantProgram": "0x601362186b6c084768cd6dff2e95f64fe70113e26df9e4f5f8df0cec08083dc9",
+      "grantRequest": "0xfe9d23b217a0d719b86a800f159274f8f70bd0aa754eef7b6ad8fc4f86be1eb1",
+      "grantVerdict": "0xf76997131d668b1a71d337f1a10a9300f401f0fec55dc8e61ee901d8eabf6176",
+      "grantDecisionOwner": "0x80b3d52ee7948e94f5a73eae82c215c12785586e5437d243898ccaa3a1210a26",
+      "grantDecisionApprover": "0x522f0c4ce3e4c0747a22127416cff4f1e9b05158b66089a31b7b5a062d5f3f3e",
+      "grantDisbursed": "0xcc20fb1fd8a0dc8c4246e09fcbd7c9c27a00ce5213c7a26e385f5e2d60683e38"
+    }
+  },
+  "grant": {
+    "programId": "0x9ac60520279e96937a62af273e46a47d744788853fc3dff3b6b4835a2ba72dbb",
+    "grantId": "1",
+    "approvalRequestId": "2",
+    "recipient": "0x765B83C6fFbE322dC3a90243F87D15f2F0DCEAeF"
+  }
+}
