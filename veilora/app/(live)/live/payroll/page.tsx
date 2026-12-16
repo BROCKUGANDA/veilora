@@ -218,10 +218,21 @@ export default function LivePayrollPage() {
   });
 
   const settleBatch = (b: LiveBatchDetail) => run("settleBatch", async () => {
-    const tx = await l.writeContract("VeilPayrollManager", "settleBatch", [BigInt(b.chain_batch_id)]);
+    let tx: `0x${string}` | null = null;
+    let settled = 0;
+    let count = 0;
+    for (let chunk = 0; chunk < 10; chunk += 1) {
+      tx = await l.writeContract("VeilPayrollManager", "settleBatch", [BigInt(b.chain_batch_id)]);
+      const meta = await l.readContract<readonly unknown[]>("VeilPayrollManager", "getBatchMeta", [BigInt(b.chain_batch_id)]);
+      settled = Number(meta[15] ?? 0);
+      count = Number(meta[3] ?? 0);
+      if (settled >= count) break;
+    }
+    if (!tx) throw new Error("Settlement produced no transaction.");
+    if (settled < count) throw new Error(`Settlement incomplete: ${settled}/${count} entries released.`);
     await liveApi<LiveBatchDetail>(`/api/v1/payroll/batches/${b.chain_batch_id}/execution`, { json: { orgId, txHash: tx } });
     await refresh(b.chain_batch_id);
-    return `Batch #${b.chain_batch_id} settled confidentially via treasury release: ${tx}`;
+    return `Batch #${b.chain_batch_id} settled confidentially via treasury release (${settled}/${count} entries): ${tx}`;
   });
 
   const grantDisclosure = (b: LiveBatchDetail) => run("grantDisclosure", async () => {
