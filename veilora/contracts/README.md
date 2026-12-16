@@ -2,7 +2,7 @@
 
 Solidity suite for **VEILORA — Confidential Financial Operations Infrastructure**, built on the current **Zama Protocol FHEVM v0.14** stack and targeting **BNB Smart Chain testnet (chainId 97)** (BSC testnet support went live on the Zama Protocol on 2026-12-15; the same contracts inherit `ZamaMultiChainConfig` so they can deploy to other supported Zama chains).
 
-> **Status:** all 10 contracts compile with solc 0.8.27 and pass the Hardhat 3 local FHEVM test suite (`npx hardhat test`, 30 tests) including a 24-entry payroll batch HCU measurement. On-chain deployment is recorded in `deployments/bscTestnet.json` (`status: "deployed"` only after a real deployment verified against RPC). Until that manifest says `deployed`, no address in this repository is a real deployment.
+> **Status:** all 10 contracts compile with solc 0.8.27 and pass the Hardhat 3 local FHEVM test suite (`npx hardhat test`, 30 tests) including a 24-entry payroll batch HCU measurement. All 10 contracts are deployed on BNB Smart Chain testnet (chainId 97) at block `148862636`; `deployments/bscTestnet.json` records `status: "deployed"` with verified addresses and `deployments/bscTestnet.evidence.json` records the seeded 24-entry encrypted payroll (verdicts + 3 settlement chunks) and grant disbursement transactions.
 
 ## Stack
 

@@ -371,7 +371,7 @@ Full detail: `veilora/docs/privacy-and-threat-model.md` and `veilora/docs/archit
 - Node.js ≥ 22.23.4 (Hardhat 3 + `node:sqlite`), npm.
 - No database, Redis or external service is required for sandbox mode or local server API.
 
-### Run the web app (sandbox + live preview + API)
+### Run the web app (sandbox + live on BSC testnet + API)
 
 ```bash
 cd veilora
@@ -457,7 +457,7 @@ CI workflow `.github/workflows/ci.yml` runs contracts, web (typecheck + tests + 
 - Deployed live-mode client wired to the Zama SDK and wagmi on BSC testnet chain 97, with verified receipts, 2-of-2 approvals, FHE verdicts and seeded 24-entry payroll + grant evidence.
 
 **Next steps (explicitly not complete)**
-1. Collect broader external wallet testing on BSC testnet (the deployed fleet already serves https://veilora.aiazimara.com/live); refresh the recorded videos to show the deployed live-mode state.
+1. Collect broader external wallet testing on BSC testnet (the deployed fleet already serves https://veilora.aiazimara.com/live) and record fresh wallet transactions against the live manifest.
 2. Live UI for procurement and agents (contracts exist; sandbox UI exists).
 3. Publish `@veilora/sdk` and OpenAPI spec; add multi-instance rate limiting (Redis) and PostgreSQL for horizontal scale.
 4. External security audit + multisig ownership + upgrade/migration procedure before mainnet.
