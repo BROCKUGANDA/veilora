@@ -114,13 +114,21 @@ export interface PayrollEntry {
   encRef: string;
 }
 
+export interface PolicyCheckResult {
+  rule: string;
+  expression: string;
+  passed: boolean;
+  simulated: true;
+  detail: string;
+}
+
 export interface PayrollBatch {
   id: string;
   period: string;
   state: OpState;
   entries: PayrollEntry[];
-  budgetCheck?: { op: string; passed: boolean; simulated: boolean; detail: string };
-  limitCheck?: { op: string; passed: boolean; simulated: boolean; detail: string };
+  budgetCheck?: PolicyCheckResult;
+  limitCheck?: PolicyCheckResult;
   approvalIds: string[];
   txRef?: string;
   evidence: Evidence[];

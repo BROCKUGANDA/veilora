@@ -73,7 +73,9 @@ export async function decryptValue(v: EncryptedValue): Promise<string> {
 
 /** Deterministic pseudo fingerprint for simulated computation references.
     ALWAYS carries the SIM_ prefix so it can never be mistaken for a real
-    transaction hash. */
+    transaction hash. Deterministic by design: identical context → identical
+    reference, so server and client render exactly the same value (no
+    hydration mismatch), and evidence stays stable across reloads. */
 export function simRef(context: string): string {
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
@@ -81,10 +83,11 @@ export function simRef(context: string): string {
     h1 = Math.imul(h1 ^ context.charCodeAt(i), 0x01000193) >>> 0;
     h2 = Math.imul(h2 + context.charCodeAt(i) * (i + 7), 0x85ebca6b) >>> 0;
   }
-  const hex = (h1.toString(16) + h2.toString(16) + randomHex(6)).slice(0, 24);
+  const hex = (h1.toString(16) + h2.toString(16)).slice(0, 24).padEnd(24, "0");
   return `SIM_0x${hex}`;
 }
 
+/** Runtime-only idempotency keys (never used during SSR rendering). */
 export function idempotencyKey(): string {
   return `idem_${randomHex(12)}`;
 }
