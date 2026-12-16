@@ -667,6 +667,11 @@ html { -webkit-tap-highlight-color: transparent; }
   .price-card.featured { transform: none; }
   .sidebar { width: 232px; }
   .topsearch span { max-width: 220px; }
+  /* Narrow widths: fixed flex rows must wrap instead of pushing page width
+     (badges + labels beside them overflow at 768–1024px otherwise). */
+  .row { flex-wrap: wrap; row-gap: var(--s-2); }
+  .tl-item .row, .kv .row { flex-wrap: nowrap; }
+  .tbl { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
 
 /* ============ Phone ≤768 — bottom nav, sheets, cardified tables ============ */
