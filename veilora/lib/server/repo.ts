@@ -148,6 +148,10 @@ export function setSessionOrg(tokenHash: string, orgId: string | null): void {
 export function deleteSessionRow(tokenHash: string): void {
   run(`DELETE FROM sessions WHERE token_hash = ?`, tokenHash);
 }
+/** Revoke every session for a wallet (compromise response: sign out everywhere). */
+export function deleteSessionsForWallet(wallet: string): number {
+  return run(`DELETE FROM sessions WHERE wallet = ?`, wallet.toLowerCase()).changes;
+}
 
 /* ---------------- payroll ---------------- */
 export interface BatchRow {

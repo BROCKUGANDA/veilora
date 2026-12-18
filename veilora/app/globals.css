@@ -546,9 +546,19 @@ h1, h2, h3, h4 { font-family: var(--font-display); margin: 0; font-weight: 600; 
   .flow-arrow { transform: rotate(90deg); justify-content: center; padding: 6px 0; }
 }
 
+/* ============ Skip link (keyboard / screen-reader bypass) ============ */
+.skip-link {
+  position: absolute; left: var(--sp-4, 1rem); top: -4rem; z-index: 100;
+  padding: 0.5rem 1rem; border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  transition: top 0.15s ease;
+}
+.skip-link:focus-visible { top: 1rem; }
+
 /* ============ Reduced motion ============ */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 /* ============================================================

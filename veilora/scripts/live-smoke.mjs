@@ -25,7 +25,8 @@ try {
   const health = await req("/api/v1/health");
   record("GET /api/v1/health returns 200", health.status === 200, `status ${health.status}`);
   record("health.ok is true", health.body?.data?.ok === true, JSON.stringify(health.body?.data ?? health.body));
-  record("health.db is ok", health.body?.data?.db === "ok", `db=${health.body?.data?.db}`);
+  const dbHealth = health.body?.data?.db;
+  record("health.db is ok", dbHealth === "ok" || dbHealth?.status === "ok", `db=${JSON.stringify(dbHealth)}`);
 
   const session = await req("/api/auth/session");
   record("GET /api/auth/session returns wallet=null without cookie", session.status === 200 && session.body?.data?.wallet === null, `status ${session.status}`);

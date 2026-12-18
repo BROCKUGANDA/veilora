@@ -37,7 +37,14 @@ jobs:
           cache-dependency-path: veilora/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
+      - name: Secret scan (tracked files)
+        run: |
+          if git grep -I -E 'BEGIN [A-Z ]*PRIVATE KEY|vlk_live_[A-Za-z0-9]{16,}' -- . ':!veilora/contracts/node_modules' ':!veilora/package-lock.json' ':!veilora/contracts/package-lock.json'; then
+            echo "Possible secret material found in tracked files" >&2
+            exit 1
+          fi
       - run: npm run build
       - name: Live smoke test
         env:

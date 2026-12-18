@@ -36,7 +36,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${spaceGrotesk.variable} ${inter.variable} ${plexMono.variable}`}>
       <body>
-        <Providers>{children}</Providers>
+        <a className="skip-link" href="#main-content">Skip to main content</a>
+        <Providers>
+          <div id="main-content" tabIndex={-1}>
+            {children}
+          </div>
+        </Providers>
       </body>
     </html>
   );

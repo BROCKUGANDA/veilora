@@ -18,7 +18,7 @@ function open(pathName: string): DatabaseSync {
     mkdirSync(path.dirname(pathName), { recursive: true });
   }
   const db = new DatabaseSync(pathName);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;");
   db.exec(SCHEMA_SQL);
   return db;
 }
@@ -49,6 +49,35 @@ export function resetDbForTests(pathName = ":memory:"): DatabaseSync {
   globalThis.__veiloraDb = db;
   globalThis.__veiloraDbPath = pathName;
   return db;
+}
+
+/** Run PRAGMA integrity_check; returns "ok" or the first reported problem. */
+export function checkDbIntegrity(): string {
+  const row = getDb().prepare("PRAGMA integrity_check").get() as Record<string, unknown> | undefined;
+  const value = row ? String(Object.values(row)[0] ?? "") : "";
+  return value || "ok";
+}
+
+/** Checkpoint the WAL so all committed frames are folded into the main database file. */
+export function checkpointDb(): void {
+  getDb().exec("PRAGMA wal_checkpoint(TRUNCATE);");
+}
+
+/**
+ * Consistent online backup via VACUUM INTO (safe while the server is running).
+ * The destination must not already exist (SQLite refuses to overwrite).
+ */
+export function backupDbTo(destination: string): string {
+  if (pathNameIsMemory(destination)) throw new Error("backup destination must be a file path");
+  mkdirSync(path.dirname(path.resolve(destination)), { recursive: true });
+  const escaped = destination.replace(/'/g, "''");
+  checkpointDb();
+  getDb().exec(`VACUUM INTO '${escaped}'`);
+  return destination;
+}
+
+function pathNameIsMemory(p: string): boolean {
+  return p === ":memory:" || p.startsWith("file::memory:");
 }
 
 export function closeDb(): void {

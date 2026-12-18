@@ -25,13 +25,9 @@ export default function ProcurementPage() {
   /* evaluation weights (0..5 per criterion) */
   const [weights, setWeights] = useState<number[]>([3, 2, 2]);
 
-  if (!rfq) return <div className="page"><Empty title="No RFPs" body="Create a sealed-bid request to begin." /></div>;
-
-  const isEvaluator = rfq.evaluators.includes(currentUser.id) || currentUser.role === "Financial controller" || currentUser.role === "Organization owner";
-  const winning = rfq.award ? rfq.bids.find((b) => b.id === rfq.award!.bidId) : undefined;
-
   /* weighted evaluation matrix — ranks on encrypted offers once evaluator session is opened */
   const matrix = useMemo(() => {
+    if (!rfq) return [];
     const wSum = weights.reduce((a, b) => a + b, 0) || 1;
     const evalAmount = (usd: number) => {
       /* price score: cheaper → higher (min-max normalized over evaluator-visible references) */
@@ -45,6 +41,12 @@ export default function ProcurementPage() {
       return { bid: b, criteriaScores, total };
     }).sort((a, b2) => b2.total - a.total);
   }, [rfq, weights]);
+
+  if (!rfq) return <div className="page"><Empty title="No RFPs" body="Create a sealed-bid request to begin." /></div>;
+
+  const isEvaluator = rfq.evaluators.includes(currentUser.id) || currentUser.role === "Financial controller" || currentUser.role === "Organization owner";
+  const winning = rfq.award ? rfq.bids.find((b) => b.id === rfq.award!.bidId) : undefined;
+  void winning; // retained for award display wiring; currently unused
 
   const vendorBids = (v: Vendor) => state.rfqs.flatMap((r) => r.bids.filter((b) => b.vendorId === v.id || b.vendorName === v.name).map((b) => ({ rfq: r, bid: b })));
 

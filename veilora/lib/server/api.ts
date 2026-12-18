@@ -1,8 +1,10 @@
 /* API helpers: consistent response envelope, error taxonomy, idempotency and rate limiting. */
 import { createHash, randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { getAddress, isAddress } from "viem";
 import { consumeRateLimit, getIdempotency, insertIdempotency } from "./repo";
 import { log } from "./log";
+import { MAX_JSON_BODY_BYTES, assertBodyWithinLimit, isSameOrigin } from "./security";
 
 export type ApiErrorCode =
   | "unauthenticated"
@@ -47,10 +49,27 @@ export function ok<T>(data: T, status = 200): NextResponse {
   return NextResponse.json({ data, sim: false }, { status });
 }
 
+/** Reject cross-origin cookie-authenticated mutations (CSRF) before the handler runs. */
+export function assertSameOrigin(req: NextRequest): void {
+  const ok = isSameOrigin({
+    method: req.method,
+    authorization: req.headers.get("authorization"),
+    origin: req.headers.get("origin"),
+    referer: req.headers.get("referer"),
+    host: req.headers.get("host") ?? new URL(req.url).host,
+  });
+  if (!ok) throw new ApiError(403, "forbidden", "Cross-origin request refused");
+}
+
 /** Wrap a Next.js route handler so thrown ApiErrors map to the documented error envelope. */
 export function route<Ctx = unknown>(handler: (req: NextRequest, ctx: Ctx) => Promise<NextResponse> | NextResponse) {
   return async (req: NextRequest, ctx: Ctx): Promise<NextResponse> => {
     try {
+      const declared = Number(req.headers.get("content-length") ?? 0);
+      if (declared > MAX_JSON_BODY_BYTES) {
+        throw new ApiError(413, "validation_error", `Request body exceeds ${MAX_JSON_BODY_BYTES} bytes`);
+      }
+      assertSameOrigin(req);
       return await handler(req, ctx);
     } catch (err) {
       return jsonError(err, new URL(req.url).pathname);
@@ -59,8 +78,14 @@ export function route<Ctx = unknown>(handler: (req: NextRequest, ctx: Ctx) => Pr
 }
 
 export async function readJson<T>(req: NextRequest): Promise<T> {
+  const raw = await req.text();
   try {
-    return (await req.json()) as T;
+    assertBodyWithinLimit(raw);
+  } catch {
+    throw new ApiError(413, "validation_error", `Request body exceeds ${MAX_JSON_BODY_BYTES} bytes`);
+  }
+  try {
+    return JSON.parse(raw) as T;
   } catch {
     throw new ApiError(422, "validation_error", "Request body must be valid JSON");
   }
@@ -69,6 +94,11 @@ export async function readJson<T>(req: NextRequest): Promise<T> {
 /** Reads raw body text + parsed JSON once so handlers can hash the exact request body for idempotency. */
 export async function readBody<T>(req: NextRequest): Promise<{ raw: string; body: T }> {
   const raw = await req.text();
+  try {
+    assertBodyWithinLimit(raw);
+  } catch {
+    throw new ApiError(413, "validation_error", `Request body exceeds ${MAX_JSON_BODY_BYTES} bytes`);
+  }
   try {
     return { raw, body: JSON.parse(raw) as T };
   } catch {
@@ -88,8 +118,30 @@ export function requireString(value: unknown, field: string, opts?: { min?: numb
 
 export function requireAddress(value: unknown, field: string): `0x${string}` {
   const v = requireString(value, field);
-  if (!/^0x[0-9a-fA-F]{40}$/.test(v)) throw new ApiError(422, "validation_error", `${field} must be a valid address`);
-  return v as `0x${string}`;
+  if (!isAddress(v)) throw new ApiError(422, "validation_error", `${field} must be a valid address`);
+  return getAddress(v);
+}
+
+export function requireInt(value: unknown, field: string, opts?: { min?: number; max?: number }): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    throw new ApiError(422, "validation_error", `${field} must be an integer`);
+  }
+  if (opts?.min !== undefined && value < opts.min) throw new ApiError(422, "validation_error", `${field} must be >= ${opts.min}`);
+  if (opts?.max !== undefined && value > opts.max) throw new ApiError(422, "validation_error", `${field} must be <= ${opts.max}`);
+  return value;
+}
+
+export function requireEnum<T extends string>(value: unknown, field: string, allowed: readonly T[]): T {
+  const v = requireString(value, field);
+  if (!(allowed as readonly string[]).includes(v)) {
+    throw new ApiError(422, "validation_error", `${field} must be one of: ${allowed.join(", ")}`);
+  }
+  return v as T;
+}
+
+export function optionalString(value: unknown, field: string, opts?: { max?: number }): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  return requireString(value, field, opts);
 }
 
 export function requireBytes32(value: unknown, field: string): `0x${string}` {

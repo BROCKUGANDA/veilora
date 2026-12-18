@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { applySecurityHeaders } from "@/lib/server/security";
 
 /**
  * VEILORA edge middleware.
@@ -51,18 +52,12 @@ function isAdminPath(pathname: string): boolean {
 }
 
 function notFound(): NextResponse {
-  return new NextResponse("Not Found", {
+  const res = new NextResponse("Not Found", {
     status: 404,
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-store, max-age=0",
-      "X-Robots-Tag": "noindex, nofollow",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "DENY",
-      "Referrer-Policy": "strict-origin-when-cross-origin",
-      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-    },
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store, max-age=0" },
   });
+  applySecurityHeaders(res.headers);
+  return res;
 }
 
 export function middleware(request: NextRequest) {
@@ -77,11 +72,15 @@ export function middleware(request: NextRequest) {
       url.pathname = "/live";
       url.search = "";
       url.searchParams.set("next", request.nextUrl.pathname);
-      return NextResponse.redirect(url);
+      const redirect = NextResponse.redirect(url);
+      applySecurityHeaders(redirect.headers);
+      return redirect;
     }
   }
 
-  return NextResponse.next();
+  const res = NextResponse.next();
+  applySecurityHeaders(res.headers);
+  return res;
 }
 
 export const config = {

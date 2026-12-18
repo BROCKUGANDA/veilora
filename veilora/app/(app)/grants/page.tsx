@@ -29,12 +29,8 @@ export default function GrantsPage() {
   /* intake */
   const [iApplicant, setIApplicant] = useState(""); const [iTitle, setITitle] = useState(""); const [iSummary, setISummary] = useState(""); const [iAsk, setIAsk] = useState(25000);
 
-  if (!program) return <div className="page"><Empty title="No grant programs" body="Create a program to begin." /></div>;
-
-  const allocated = program.applications.filter((a) => a.status === "approved").reduce((s, a) => s + (a.allocatedUsd ?? 0), 0);
-  const disbursed = program.applications.flatMap((a) => a.milestones).filter((m) => m.status === "disbursed").reduce((s, m) => s + m.amountUsd, 0);
-
   const analytics = useMemo(() => {
+    if (!program) return { count: 0, approvalRate: 0, avgAsk: 0, avgScore: 0 };
     const apps = program.applications;
     const decided = apps.filter((a) => a.status === "approved" || a.status === "rejected");
     return {
@@ -46,6 +42,11 @@ export default function GrantsPage() {
         : 0,
     };
   }, [program]);
+
+  if (!program) return <div className="page"><Empty title="No grant programs" body="Create a program to begin." /></div>;
+
+  const allocated = program.applications.filter((a) => a.status === "approved").reduce((s, a) => s + (a.allocatedUsd ?? 0), 0);
+  const disbursed = program.applications.flatMap((a) => a.milestones).filter((m) => m.status === "disbursed").reduce((s, m) => s + m.amountUsd, 0);
 
   /* milestone readiness gates — same policy the engine enforces */
   const milestoneGates = (m: { status: string }, appScore?: number, allocatedUsd?: number) => ([

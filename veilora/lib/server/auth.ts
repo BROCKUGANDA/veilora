@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { getAddress, isAddress, verifyMessage } from "viem";
-import { consumeNonce, deleteSessionRow, getSessionRow, insertNonce, insertSession, type SessionRow } from "./repo";
+import { consumeNonce, deleteSessionRow, deleteSessionsForWallet, getSessionRow, insertNonce, insertSession, type SessionRow } from "./repo";
 import { ApiError } from "./api";
 
 export const SESSION_COOKIE = "veilora_session";
@@ -166,4 +166,9 @@ export function getSessionRaw(tokenHash: string): SessionRow | undefined {
 
 export function destroySession(tokenHash: string): void {
   deleteSessionRow(tokenHash);
+}
+
+/** Revoke all sessions for a wallet (incident response for suspected key compromise). */
+export function revokeAllSessionsForWallet(wallet: string): number {
+  return deleteSessionsForWallet(wallet);
 }
