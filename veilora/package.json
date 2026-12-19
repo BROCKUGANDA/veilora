@@ -19,11 +19,11 @@
     "@tanstack/react-query": "^5.90.0",
     "@zama-fhe/sdk": "^3.9.2",
     "framer-motion": "^12.23.0",
-    "next": "^15.4.5",
+    "next": "^16.5.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "viem": "2.55.19",
-    "wagmi": "^2.19.0"
+    "wagmi": "^3.7.12"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -35,6 +35,6 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "typescript": "^5.8.0",
     "typescript-eslint": "^8.76.0",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.11"
   }
 }
